@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 const today = new Date().toISOString().slice(0, 10);
-const day = (n: number) => {
-  const d = new Date(today + "T12:00:00Z");
+const day = (n: number, anchor = today) => {
+  const d = new Date(anchor + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
@@ -325,6 +325,9 @@ test("period paging and chart readings are keyboard accessible", async ({
 test("wide layouts stay compact, date stays centered and long workout histories page", async ({
   page,
 }) => {
+  // Keep all 14 workouts in the selected month, even when CI runs on the 1st.
+  const anchor = "2026-03-24";
+  await page.clock.setFixedTime(new Date(anchor + "T12:00:00Z"));
   await page.setViewportSize({ width: 2560, height: 1440 });
   await fixture(page);
   await page.route("**/v1/devices/*/workouts?*", async (route) => {
@@ -332,8 +335,8 @@ test("wide layouts stay compact, date stays centered and long workout histories 
       json: Array.from({ length: 14 }, (_, i) => ({
         id: i + 1,
         kind: "resistance",
-        start_ts: day(-i) + "T12:00:00Z",
-        end_ts: day(-i) + "T12:51:00Z",
+        start_ts: day(-i, anchor) + "T12:00:00Z",
+        end_ts: day(-i, anchor) + "T12:51:00Z",
         duration_s: 3060,
         load: 9.3,
         avg_hr: 121,
