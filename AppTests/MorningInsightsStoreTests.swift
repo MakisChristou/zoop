@@ -7,16 +7,37 @@ import Observation
     private func scope(_ device: String = "TEST", day: Date? = nil, connection: String = "test") -> MorningInsightsStore.Scope {
         .init(device: device, day: day ?? today, connection: connection, timezone: "UTC")
     }
-    private func response(_ state: String, day: String = "2026-11-03", recoveryState: String? = nil) throws -> MorningInsights {
+    private func response(_ state: String, day: String = "2026-11-03", recoveryState: String? = nil, unusual: Bool? = nil) throws -> MorningInsights {
         let recovery = recoveryState.map { """
         ,"recovery":{"version":1,"method":"zoop-recovery-v1","state":"\($0)","score":null,"baselineCount":20,"recentCount":7,"referenceSeconds":28800,"components":null,"limiting":[],"conflict":false,"band":null}
         """ } ?? ""
+        let notice = unusual.map { ",\"unusual_overnight\":\($0)" } ?? ""
         let json = """
         {"version":2,"day":"\(day)","timezone":"UTC","state":"\(state)","sleepId":1,"sleepRevision":1,
          "metrics":[],"observations":[],"timing":{"count":0},
-         "outlook":{"state":"\(state == "ready" ? "learning" : state)","baselineCount":10,"baselineRequired":14}\(recovery)}
+         "outlook":{"state":"\(state == "ready" ? "learning" : state)","baselineCount":10,"baselineRequired":14}\(recovery)\(notice)}
         """
-        return try JSONDecoder().decode(MorningInsights.self, from: Data(json.utf8))
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(MorningInsights.self, from: Data(json.utf8))
+    }
+
+    func testOvernightNoticeRequiresCurrentScopedReadyResponse() async throws {
+        for (state, flag, shown) in [("ready", true, true), ("ready", false, false), ("ready", nil, false),
+                                     ("updating", true, false), ("awaiting_sync", true, false), ("no_sleep", true, false)] {
+            let brief = try response(state, unusual: flag)
+            let store = MorningInsightsStore(fetch: { _, _ in brief })
+            await store.reload(scope())
+            XCTAssertEqual(store.showsOvernightNotice(for: scope()), shown)
+            XCTAssertFalse(store.showsOvernightNotice(for: scope("OTHER")))
+            XCTAssertFalse(store.showsOvernightNotice(for: scope(connection: "another account")))
+            let tomorrow = scope(day: today.addingTimeInterval(86400))
+            await store.reload(tomorrow)
+            XCTAssertFalse(store.showsOvernightNotice(for: tomorrow))
+            let otherZone = MorningInsightsStore.Scope(device: "TEST", day: today, connection: "test", timezone: "Europe/London")
+            await store.reload(otherZone)
+            XCTAssertFalse(store.showsOvernightNotice(for: otherZone))
+        }
     }
 
     func testPendingRecoveryKeepsPollingEvenWhenOutlookIsReady() async throws {

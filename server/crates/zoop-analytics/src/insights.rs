@@ -93,6 +93,9 @@ pub struct MorningInsights {
     pub sleep_revision: Option<i64>,
     pub metrics: Vec<Metric>,
     pub observations: Vec<String>,
+    /// Optional display cue from a settled, coverage-checked personal comparison.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unusual_overnight: bool,
     pub timing: Timing,
     pub outlook: Outlook,
     pub recovery: crate::recovery::Recovery,
@@ -146,6 +149,7 @@ pub fn calculate_with_recovery(
         recovery,
         metrics,
         observations,
+        unusual_overnight: false,
     }
 }
 fn reading<'a>(n: &'a Night, key: &str) -> &'a Reading {

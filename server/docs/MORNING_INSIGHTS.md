@@ -6,6 +6,22 @@ revision, state, at most two factual observations, per-metric baseline and histo
 weekly averages, and sleep timing variation. Invalid dates/zones return 400; missing
 devices return 404. A known device without a main sleep returns `no_sleep`, not zero.
 
+## Overnight notice
+
+The private brief includes `unusual_overnight: true` only when three changes
+coincide. Resting heart rate and skin temperature exceed their personal 90th
+percentiles and HRV falls below its 10th percentile. The comparison needs at
+least 21 usable nights in the previous 28 calendar days in the requested time
+zone. It uses strict comparisons and excludes the night being assessed.
+See the [quality checks and offline replay](../crates/zoop-core/examples/overnight_signals/README.md).
+
+The worker counts temperature samples alongside heart rate. Migration 0026
+schedules a recent window per device and time zone. Older windows may lack
+coverage evidence until reprocessed. A missing field leaves Outlook unchanged
+on iPhone, including during sync and on older servers. The notice has no
+effect on Recovery or shared charts. It describes readings and cannot identify
+the cause of a change.
+
 ## Inputs and consistency
 
 A repeatable-read snapshot selects one active effective main sleep per requested

@@ -65,6 +65,13 @@ struct MorningInsightsView: View {
                 HStack(alignment: .center) { summaryDate; Spacer(minLength: 12); summaryStatus }
                 VStack(alignment: .leading, spacing: 8) { summaryDate; summaryStatus }
             }
+            if morning.showsOvernightNotice(for: scope) {
+                Text("Resting heart rate and skin temperature were higher than usual overnight. HRV was lower.")
+                    .font(ZoopType.subheadline)
+                    .foregroundStyle(ZoopStyle.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("overnightReadings")
+            }
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: 16))

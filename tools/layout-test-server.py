@@ -266,6 +266,18 @@ class Handler(BaseHTTPRequestHandler):
             if device.startswith('MORNING-CARD-'):
                 state = device.removeprefix('MORNING-CARD-')
                 body = insight(parts[-2], state != 'learning')
+                if state == 'unusual':
+                    state = 'low'
+                    body.update(unusual_overnight=True, timezone=query['tz'][0], recovery=recovery(score=29, count=24))
+                    body['outlook']['baseline_count'] = 24
+                    for metric in body['metrics']:
+                        metric['baseline']['count'] = 24
+                        if metric['key'] == 'hrv':
+                            metric.update(value=46, relation='lower')
+                            metric['comparison']['delta'] = -33
+                        elif metric['key'] == 'resting_hr':
+                            metric.update(value=63, relation='higher')
+                            metric['comparison']['delta'] = 12
                 body['outlook'].update(state=state, level={'good':5,'average':3,'low':1}.get(state))
                 if state in ('updating', 'awaiting_sync', 'no_sleep'):
                     body['state']=state; body['metrics']=[]; body['recovery']=recovery(state)

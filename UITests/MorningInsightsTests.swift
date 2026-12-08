@@ -68,6 +68,23 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Sleep timing"].exists)
         shot(app, "Weekly insights large text")
     }
+    func testOvernightNoticeSharesOutlookLink() {
+        for (state, value) in [("unusual", "Low. Three readings were unusual overnight."),
+                               ("low", "Low"), ("awaiting_sync", "Syncing")] {
+            let app = launch(state: state)
+            let link = app.buttons["openMorningInsights"]
+            let match = NSPredicate(format: "value == %@", value)
+            expectation(for: match, evaluatedWith: link)
+            waitForExpectations(timeout: 20)
+            shot(app, "Overnight " + state)
+            if state == "unusual" {
+                open(app)
+                XCTAssertTrue(app.staticTexts["overnightReadings"].waitForExistence(timeout: 10))
+                shot(app, "Overnight detail")
+            }
+            app.terminate()
+        }
+    }
     func testCompactCardStates() {
         for (state, title) in [("average", "Average"), ("good", "Good"), ("low", "Low"), ("learning", "Learning"), ("limited", "Limited data"), ("updating", "Updating"), ("no_sleep", "No sleep")] {
             let app = launch(state: state)

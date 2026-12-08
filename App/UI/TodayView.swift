@@ -155,30 +155,42 @@ struct TodayView: View {
     private var outlookStatus: some View {
         let updating = morning.loading || insights?.state == "updating" || insights?.state == "awaiting_sync"
         let title = insights?.outlookTitle ?? (morning.failed(for: insightScope) ? "Retry" : "—")
+        let notice = morning.showsOvernightNotice(for: insightScope) ? "Three readings were unusual overnight." : nil
+        let spokenTitle = updating && title == "—" ? "Loading" : title
         return NavigationLink { MorningInsightsView(day: viewedDay) } label: {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                Text("Outlook").foregroundStyle(ZoopStyle.secondary)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
-                HStack(spacing: 8) {
-                    if updating {
-                        ProgressView().controlSize(.mini).tint(ZoopStyle.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                layout {
+                    Text("Outlook").foregroundStyle(ZoopStyle.secondary)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
+                    HStack(spacing: 8) {
+                        if updating {
+                            ProgressView().controlSize(.mini).tint(ZoopStyle.secondary)
+                        }
+                        Text(updating && title == "—" ? "Updating" : title)
+                            .foregroundStyle(title == "—" || title == "Retry" || updating ? ZoopStyle.secondary : outlookColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
                     }
-                    Text(updating && title == "—" ? "Updating" : title)
-                        .foregroundStyle(title == "—" || title == "Retry" || updating ? ZoopStyle.secondary : outlookColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
+                }
+                .font(ZoopType.subheadline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                if let notice {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "waveform.path.ecg").foregroundStyle(ZoopStyle.typical)
+                        Text(notice).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(ZoopType.subheadline)
+                    .padding(.bottom, 10)
                 }
             }
-            .font(ZoopType.subheadline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.vertical, 2)
             .overlay(alignment: .top) { Rectangle().fill(ZoopStyle.separator.opacity(0.7)).frame(height: 0.5) }
             .overlay(alignment: .bottom) { Rectangle().fill(ZoopStyle.separator.opacity(0.7)).frame(height: 0.5) }
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore).accessibilityLabel("Outlook")
-            .accessibilityValue(updating && title == "—" ? "Loading" : title)
+            .accessibilityValue(notice.map { "\(spokenTitle). \($0)" } ?? spokenTitle)
         }
         .buttonStyle(.plain).accessibilityIdentifier("openMorningInsights")
         .accessibilityHint("Opens your nightly comparisons")

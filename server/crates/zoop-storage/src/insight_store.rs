@@ -20,6 +20,12 @@ pub struct InsightNight {
     pub pending: bool,
     pub complete: bool,
     pub hr_samples: i64,
+    /// Only a matching worker-published revision can supply temperature evidence.
+    #[serde(skip)]
+    pub skin_temp_samples: Option<i64>,
+    /// Independently confirmed boundaries with no outstanding analysis.
+    #[serde(skip)]
+    pub overnight_settled: bool,
     pub onset_minute: f64,
     pub wake_minute: f64,
 }

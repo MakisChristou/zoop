@@ -714,3 +714,83 @@ async fn replacing_or_removing_old_sleep_labels_invalidates_evidence() {
         assert_eq!(brief(&db).await["recovery"]["state"], "updating");
     }
 }
+
+#[tokio::test]
+#[ignore = "requires development Postgres"]
+async fn overnight_notice_needs_matched_settled_evidence_and_never_changes_recovery() {
+    let db = Db::new().await;
+    db.sql(&format!(r#"
+        INSERT INTO sleep_sessions(device_id,start_ts,end_ts,kind,detected_kind,timezone,metrics)
+        SELECT 'TEST-RELIABILITY',wake-interval '8 hours',wake,'main','main','UTC',
+          jsonb_build_object('sleep',jsonb_build_object('algo_version',{},
+          'window',jsonb_build_object('asleep_s',27000,'coverage_s',28800),
+          'physiology',jsonb_build_object('hrv_windows',80,
+            'resting_hr',CASE WHEN d=21 THEN 65 ELSE 55 END,
+            'hrv_rmssd_ms',CASE WHEN d=21 THEN 40 ELSE 70 END,
+            'skin_temp_c',CASE WHEN d=21 THEN 35 ELSE 34 END)))
+        FROM generate_series(0,21) d,
+        LATERAL (SELECT '2025-01-01T08:00:00Z'::timestamptz+make_interval(days=>d) AS wake) t;
+        INSERT INTO sleep_evidence(session_id,revision,boundary_complete,hr_samples,skin_temp_samples)
+        SELECT id,revision,true,28800,28800 FROM sleep_sessions;
+    "#, zoop_analytics::ALGO_VERSION)).await;
+    let path = format!("/v1/devices/{DEVICE}/days/2025-01-22/insights?tz=UTC");
+    assert_eq!(get(&db, &path, false).await.0, 401);
+    let (status, initial) = get(&db, &path, true).await;
+    assert_eq!(status, 200);
+    assert_eq!(initial["unusual_overnight"], true);
+    let (_, other_zone) = get(&db, &path.replace("UTC", "Europe/London"), true).await;
+    assert!(other_zone.get("unusual_overnight").is_none());
+    db.sql(&format!(
+        "INSERT INTO analysis_jobs(device_id,kind,day,tz,algo_version)
+         VALUES('TEST-RELIABILITY','sleep','2025-01-22','UTC',{})",
+        zoop_analytics::ALGO_VERSION
+    ))
+    .await;
+    let (_, pending) = get(&db, &path, true).await;
+    assert!(pending.get("unusual_overnight").is_none());
+    db.sql("UPDATE analysis_jobs SET completed_generation=generation")
+        .await;
+    assert_eq!(get(&db, &path, true).await.1["unusual_overnight"], true);
+    for change in [
+        "UPDATE sleep_evidence SET skin_temp_samples=NULL WHERE session_id=(SELECT min(id) FROM sleep_sessions)",
+        "UPDATE sleep_evidence SET skin_temp_samples=28800; UPDATE sleep_evidence SET boundary_complete=false WHERE session_id=(SELECT max(id) FROM sleep_sessions); UPDATE sleep_sessions SET fixed=true",
+        "UPDATE sleep_evidence SET boundary_complete=true; UPDATE sleep_sessions SET metrics=jsonb_set(metrics,'{sleep,physiology,skin_temp_c}','34')",
+    ] {
+        db.sql(change).await;
+        let (status, after) = get(&db, &path, true).await;
+        assert_eq!(status, 200);
+        assert!(after.get("unusual_overnight").is_none());
+        assert_eq!(initial["recovery"], after["recovery"]);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires development Postgres"]
+async fn worker_warms_legacy_temperature_evidence_from_non_null_samples() {
+    let db = fixture().await;
+    db.sql("INSERT INTO sleep_evidence(session_id,revision,boundary_complete,hr_samples)
+            SELECT id,revision,true,3600 FROM sleep_sessions;
+            UPDATE samples SET skin_temp_c=34 WHERE ts>='2025-01-15T05:59:59Z' AND ts<='2025-01-15T06:00:59Z'").await;
+    db.store
+        .refresh_sleep_evidence(
+            DEVICE,
+            day("2025-01-15"),
+            day("2025-01-15"),
+            "UTC",
+            zoop_analytics::ALGO_VERSION,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        db.count(
+            "SELECT count(*) FROM sleep_evidence WHERE skin_temp_samples=60 AND hr_samples=3600"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        db.count("SELECT count(*) FROM sleep_evidence WHERE skin_temp_samples IS NULL")
+            .await,
+        19
+    );
+}

@@ -68,6 +68,14 @@ import Observation
     }
 
     func value(for scope: Scope) -> MorningInsights? { self.scope == scope ? value : nil }
+    func showsOvernightNotice(for scope: Scope) -> Bool {
+        guard !loading, !failed, let brief = value(for: scope),
+              brief.state == "ready", brief.unusualOvernight == true,
+              brief.day == ZoopAPI.SleepSession.day(scope.day, timezone: scope.timezone),
+              brief.timezone == scope.timezone else { return false }
+        return true
+    }
+
     func failed(for scope: Scope) -> Bool { self.scope == scope && failed }
 
     func reload(_ next: Scope, isCurrent: @MainActor () -> Bool = { true }) async {
