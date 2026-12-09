@@ -27,6 +27,8 @@ struct WrappedView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var year: Int?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var picked: String?
   @State private var page = 0
   @State private var recap: AnnualRecap?
   @State private var error: String?
@@ -98,45 +100,120 @@ struct WrappedView: View {
 
   private func stories(_ recap: AnnualRecap) -> some View {
     let cards = WrappedStory.cards(recap)
+    let dates = recap.stepRecord.map { recordDates($0, year: recap.year) } ?? []
+    let quizPending = picked == nil && dates.count > 1
+    let stepSelected: Bool = {
+      if case .steps = cards[page] { return true }
+      return false
+    }()
+    let last = page == cards.count - 1
     return VStack(spacing: 8) {
-      HStack(spacing: 4) {
+      HStack(spacing: 5) {
         ForEach(cards.indices, id: \.self) { i in
-          Capsule().fill(i == page ? Color.white : Color.white.opacity(0.23)).frame(height: 3)
+          Button {
+            move(to: i)
+          } label: {
+            VStack(spacing: 5) {
+              Capsule().frame(height: 3)
+              Text(cards[i].chapter).font(ZoopType.footnote)
+            }.foregroundStyle(i == page ? Color.white : .secondary)
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }
+          .accessibilityLabel("Go to " + cards[i].chapter)
+          .accessibilityAddTraits(i == page ? .isSelected : [])
         }
-      }.padding(.horizontal, 26).accessibilityHidden(true)
+      }.padding(.horizontal, 18)
       TabView(selection: $page) {
         ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
           GeometryReader { area in
             ScrollView {
-              WrappedCard(story: card, year: recap.year)
-                .frame(minHeight: area.size.height)
+              Group {
+                if case .steps = card, quizPending {
+                  quiz(card, dates: dates)
+                } else {
+                  WrappedCard(
+                    story: card, year: recap.year, active: index == page,
+                    feedback: feedback(for: card))
+                }
+              }.clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 12).frame(minHeight: area.size.height)
             }
           }.tag(index)
         }
       }.tabViewStyle(.page(indexDisplayMode: .never))
       HStack {
         Button {
-          page = max(0, page - 1)
+          move(to: max(0, page - 1))
         } label: {
           Image(systemName: "chevron.left").frame(width: 44, height: 44)
+        }.disabled(page == 0).accessibilityLabel("Previous card")
+        Spacer()
+        if stepSelected, quizPending {
+          Button("Show record") { picked = "skip" }.frame(minHeight: 44)
+        } else {
+          Button {
+            share(cards[page], year: recap.year)
+          } label: {
+            Label("Share card", systemImage: "square.and.arrow.up").frame(minHeight: 44)
+          }.accessibilityIdentifier("shareWrappedCard")
         }
-        .disabled(page == 0).accessibilityLabel("Previous card")
         Spacer()
         Button {
-          share(cards[page], year: recap.year)
+          if last { picked = nil }
+          move(to: last ? 0 : page + 1)
         } label: {
-          Label("Share card", systemImage: "square.and.arrow.up").frame(minHeight: 44)
-        }
-        .accessibilityIdentifier("shareWrappedCard")
-        Spacer()
-        Button {
-          page = min(cards.count - 1, page + 1)
-        } label: {
-          Image(systemName: "chevron.right").frame(width: 44, height: 44)
-        }
-        .disabled(page == cards.count - 1).accessibilityLabel("Next card")
+          Image(systemName: last ? "arrow.counterclockwise" : "chevron.right").frame(
+            width: 44, height: 44)
+        }.accessibilityLabel(last ? "Replay Wrapped" : "Next card")
       }.font(ZoopType.headline).padding(.horizontal, 18)
     }
+  }
+
+  private func move(to index: Int) {
+    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page = index }
+  }
+
+  private func feedback(for card: WrappedStory) -> String {
+    guard case .steps(let record) = card, let picked, picked != "skip" else { return "" }
+    return picked == record.date ? "You remembered." : "Here’s the record."
+  }
+
+  private func recordDates(_ record: AnnualRecap.Steps, year: Int) -> [String] {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) else {
+      return []
+    }
+    let others = record.series.enumerated().compactMap { offset, count -> String? in
+      guard let count, count >= 0, count < record.steps,
+        let day = calendar.date(byAdding: .day, value: offset, to: start)
+      else { return nil }
+      return DayKey.string(day, timeZone: .gmt)
+    }
+    guard !others.isEmpty else { return [] }
+    return Set([others[others.count / 4], record.date, others[others.count * 3 / 4]]).sorted()
+  }
+
+  private func quiz(_ card: WrappedStory, dates: [String]) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("zoop wrapped").font(ZoopType.title2)
+      Text("Which day took you furthest?")
+        .font(ZoopType.font(size: 39, weight: .semibold, relativeTo: .largeTitle))
+        .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+      Text("Your step record was on one of these days.").font(ZoopType.headline).foregroundStyle(
+        .secondary)
+      ForEach(dates, id: \.self) { date in
+        Button {
+          picked = date
+        } label: {
+          Text(DayKey.date(date)?.formatted(.dateTime.month(.abbreviated).day()) ?? date)
+            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(card.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(card.accent.opacity(0.45)))
+        }.buttonStyle(.plain).accessibilityIdentifier("wrappedGuess-" + date)
+      }
+    }.padding(26).frame(maxWidth: .infinity, minHeight: 434, alignment: .leading)
+      .background { WrappedBackdrop(story: card) }
   }
 
   private func load(_ request: Request) async {
@@ -144,6 +221,7 @@ struct WrappedView: View {
     recap = nil
     error = nil
     page = 0
+    picked = nil
     export = nil
     loaded = nil
     guard !request.device.isEmpty, !request.connection.isEmpty else {
@@ -154,7 +232,8 @@ struct WrappedView: View {
     do {
       let result: AnnualRecap = try await ZoopAPI.get(
         "v1/devices/\(request.device)/wrapped/\(request.year.map(String.init) ?? "current")")
-      guard !Task.isCancelled, request == scope, request.year == nil || result.year == request.year else { return }
+      guard !Task.isCancelled, request == scope, request.year == nil || result.year == request.year
+      else { return }
       recap = result
       loaded = request
     } catch {
@@ -170,7 +249,7 @@ struct WrappedView: View {
 
   private func share(_ story: WrappedStory, year: Int) {
     let content = WrappedCard(story: story, year: year)
-      .frame(width: 360, height: 520).background(Color.black)
+      .frame(width: 360, height: 520).background(story.ink)
       .environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .medium)
     let renderer = ImageRenderer(content: content)
     renderer.scale = 3

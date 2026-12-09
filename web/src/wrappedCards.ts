@@ -1,4 +1,4 @@
-import { dateLabel, duration, number } from "./calendar";
+import { addDays, dateLabel, duration, number } from "./calendar";
 
 export interface WrappedRecap {
   year: number;
@@ -27,13 +27,39 @@ type Graphic =
   | { kind: "moon" };
 
 export interface Story {
-  id: string;
+  id: "cover" | "steps" | "sleep" | "training";
   heading: string[];
   value: string;
   detail: string;
   footnote: string;
   color: string;
   graphic: Graphic;
+}
+
+export const chapters = {
+  cover: "Year",
+  steps: "Steps",
+  sleep: "Sleep",
+  training: "Training",
+} as const;
+
+export function recordDates(
+  year: number,
+  record: NonNullable<WrappedRecap["step_record"]>,
+) {
+  const others = record.series.flatMap((n, i) =>
+    n !== null && n >= 0 && n < record.steps
+      ? [addDays(`${year}-01-01`, i)]
+      : [],
+  );
+  if (!others.length) return [];
+  return [
+    ...new Set([
+      others[Math.floor(others.length / 4)],
+      record.date,
+      others[Math.floor((others.length * 3) / 4)],
+    ]),
+  ].sort();
 }
 
 const days = (n: number) => `${number(n)} ${n === 1 ? "day" : "days"}`;
@@ -44,7 +70,7 @@ export function stories(recap: WrappedRecap): Story[] {
   const cards: Story[] = [
     {
       id: "cover",
-      heading: ["Zoop Wrapped"],
+      heading: ["Your year", "in motion."],
       value: String(year),
       detail: `${number(recap.recorded_days)} recorded ${recap.recorded_days === 1 ? "day" : "days"}`,
       footnote: recap.through ? `Through ${dateLabel(recap.through)}` : "",
@@ -85,7 +111,7 @@ export function stories(recap: WrappedRecap): Story[] {
   if (training)
     cards.push({
       id: "training",
-      heading: ["Your year", "in training"],
+      heading: ["You made time", "to train."],
       value: number(training.workouts),
       detail: `${training.workouts === 1 ? "workout" : "workouts"} across ${days(training.days)}`,
       footnote: `Workouts by month · ${year}`,

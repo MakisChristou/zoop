@@ -84,7 +84,6 @@
   font-family: Geist, Arial, sans-serif;
   width: 100%;
   height: auto;
-  max-height: 62dvh;
   display: block;
   margin: auto;
 }
@@ -111,13 +110,139 @@
       max(12px, env(safe-area-inset-bottom));
   }
   .wrapped-slide {
-    min-height: calc(100% - 55px);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    min-height: calc(100% - 96px);
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-items: center;
   }
-  .wrapped-slide > svg {
-    flex: 1;
-    min-height: 0;
+}
+.wrapped-progress button {
+  flex: 1;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  padding: 5px 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 12px;
+}
+.wrapped-progress button[aria-current] {
+  color: var(--text);
+}
+.wrapped-progress i {
+  display: block;
+  margin-bottom: 5px;
+}
+.wrapped-slide > svg,
+.wrapped-quiz {
+  width: min(100%, max(270px, calc((100dvh - 166px) * 360 / 460)));
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: 12px;
+}
+.wrapped-quiz {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 360/460;
+  padding: clamp(20px, 6%, 28px);
+  box-sizing: border-box;
+  background: #101c25;
+  color: #fafafa;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.wrapped-quiz > svg {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  z-index: -1;
+}
+.wrapped-quiz > span {
+  font-weight: 600;
+}
+.wrapped-quiz h2 {
+  font-size: clamp(30px, 7vw, 38px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  max-width: 10em;
+  margin: 24px 0 4px;
+}
+.wrapped-quiz p {
+  margin: 4px 0 16px;
+  color: #bdc9d2;
+  font-size: 14px;
+}
+.wrapped-dates {
+  display: grid;
+  gap: 7px;
+}
+.wrapped-dates button {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #426078;
+  background: #172936;
+  color: white;
+  font: inherit;
+  text-align: start;
+  padding-inline: 14px;
+}
+.wrapped-dates button:hover,
+.wrapped-dates button:focus-visible {
+  background: #263d4f;
+}
+.wrapped-slide {
+  touch-action: pan-y;
+}
+.wrapped-dialog button:focus-visible,
+.wrapped-dialog a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wrapped-value,
+  .wrapped-quiz h2 {
+    animation: wrapped-rise 0.46s 0.08s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .wrapped-art-calendar {
+    animation: wrapped-scan 0.65s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .wrapped-art-bars rect {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: wrapped-grow 0.55s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .wrapped-art-moon rect {
+    animation: wrapped-rise 0.55s cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .wrapped-art rect:nth-child(3n + 1) {
+    animation-delay: 0.04s;
+  }
+  .wrapped-art rect:nth-child(3n + 2) {
+    animation-delay: 0.09s;
+  }
+  .wrapped-dates button:active,
+  .wrapped-controls button:active {
+    scale: 0.96;
+  }
+}
+@keyframes wrapped-rise {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+@keyframes wrapped-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes wrapped-scan {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }

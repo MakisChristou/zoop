@@ -81,6 +81,16 @@ test("private recap opens on demand, exports one PNG and returns focus", async (
     dialog.getByRole("button", { name: "Next year" }),
   ).toBeDisabled();
   await page.keyboard.press("ArrowRight");
+  await expect(
+    dialog.getByRole("heading", { name: "Which day took you furthest?" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Download card" })).toHaveCount(
+    0,
+  );
+  await dialog.getByRole("button", { name: "Jan 4", exact: true }).click();
+  await expect(
+    dialog.getByText("You remembered.", { exact: true }),
+  ).toBeVisible();
   await expect(dialog.getByRole("img", { name: /18,642/ })).toBeVisible();
   const download = page.waitForEvent("download");
   await dialog.getByRole("link", { name: "Download card" }).click();
@@ -136,6 +146,7 @@ test("recap retries and fits phones, tablets and wide desktops", async ({
     dialog.getByRole("img", { name: /recorded days/ }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Next card" }).click();
+  await dialog.getByRole("button", { name: "Show record" }).click();
   await expect(
     dialog.getByRole("table").getByRole("rowheader", { name: "2025-06-02" }),
   ).toHaveCount(1);
@@ -202,4 +213,61 @@ test("touch swipe and native share use only the selected sleep card", async ({
     "data-shared",
     "zoop-wrapped-2025-sleep.png",
   );
+});
+
+test("chapters can be visited out of order; replay resets the guess", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.getByRole("button", { name: "Zoop Wrapped" }).click();
+  const dialog = page.getByRole("dialog");
+  const chapters = dialog.getByRole("navigation", { name: "Wrapped chapters" });
+  await chapters.getByRole("button", { name: "Steps" }).click();
+  await dialog.getByRole("button", { name: "Jan 1", exact: true }).click();
+  await expect(
+    dialog.getByText("Here’s the record.", { exact: true }),
+  ).toBeVisible();
+  await chapters.getByRole("button", { name: "Training" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Replay Wrapped" }),
+  ).toBeVisible();
+  await chapters.getByRole("button", { name: "Steps" }).click();
+  await expect(dialog.getByRole("img", { name: /18,642/ })).toBeVisible();
+  await chapters.getByRole("button", { name: "Training" }).click();
+  await dialog.getByRole("button", { name: "Replay Wrapped" }).click();
+  await expect(chapters.getByRole("button", { name: "Year" })).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+  await chapters.getByRole("button", { name: "Steps" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Show record" }),
+  ).toBeVisible();
+});
+
+test("tied records skip the quiz and reduced motion shows the complete poster", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fixture(page, () => false, {
+    ...sample,
+    step_record: {
+      date: "2025-01-01",
+      steps: 5000,
+      days: 2,
+      series: [5000, null, 5000],
+    },
+  });
+  await page.getByRole("button", { name: "Zoop Wrapped" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Steps", exact: true }).click();
+  await expect(dialog.getByRole("img", { name: /5,000/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Show record" })).toHaveCount(
+    0,
+  );
+  expect(
+    await dialog
+      .locator(".wrapped-value")
+      .evaluate((node) => getComputedStyle(node).animationName),
+  ).toBe("none");
 });

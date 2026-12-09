@@ -4,14 +4,26 @@ import {
   ChevronRight,
   Download,
   Share2,
+  RotateCcw,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { dateLabel } from "./calendar";
 import { endpoint } from "./data";
 import { useRead } from "./hooks";
 import { LoadingBar } from "./Loading";
-import { WrappedCard, WrappedReadings, cardImage } from "./WrappedCard";
-import { stories, type Story, type WrappedRecap } from "./wrappedCards";
+import {
+  WrappedCard,
+  WrappedReadings,
+  WrappedGrooves,
+  cardImage,
+} from "./WrappedCard";
+import {
+  chapters,
+  recordDates,
+  stories,
+  type WrappedRecap,
+} from "./wrappedCards";
 import "./wrapped.css";
 
 export function WrappedEntry({ device }: { device: string }) {
@@ -39,6 +51,8 @@ function WrappedDialog({
   const [year, setYear] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
   const [position, setPosition] = useState(0);
+  const svg = useRef<SVGSVGElement>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const request = useRead<WrappedRecap>(
     endpoint(device, `wrapped/${year ?? "current"}`),
@@ -48,12 +62,36 @@ function WrappedDialog({
   const cards = recap ? stories(recap) : [];
   const page = Math.min(position, Math.max(0, cards.length - 1));
   const selected = cards[page];
+  const last = page === cards.length - 1;
   const shownYear = year ?? recap?.year;
+  const record = recap?.step_record;
+  const dates =
+    selected?.id === "steps" && recap && record
+      ? recordDates(recap.year, record)
+      : [];
+  const guessing = dates.length > 1 && picked === null;
+  const feedback =
+    picked && picked !== "skip"
+      ? picked === record?.date
+        ? "You remembered."
+        : "Here’s the record."
+      : "";
+  useEffect(() => {
+    if (picked !== null) svg.current?.focus({ preventScroll: true });
+  }, [picked]);
+  function replay() {
+    setPicked(null);
+    setPosition(0);
+    dialog.current
+      ?.querySelector<HTMLButtonElement>(".wrapped-progress button")
+      ?.focus();
+  }
   const go = (delta: number) =>
     setPosition(Math.max(0, Math.min(cards.length - 1, page + delta)));
   function changeYear(delta: number) {
     if (shownYear === undefined) return;
     setPosition(0);
+    setPicked(null);
     setYear(shownYear + delta);
   }
   useEffect(() => {
@@ -118,11 +156,18 @@ function WrappedDialog({
       )}
       {recap && selected && (
         <>
-          <div className="wrapped-progress" aria-hidden="true">
+          <nav className="wrapped-progress" aria-label="Wrapped chapters">
             {cards.map((card, i) => (
-              <i key={card.id} className={page === i ? "current" : ""} />
+              <button
+                key={card.id}
+                aria-current={page === i ? "step" : undefined}
+                onClick={() => setPosition(i)}
+              >
+                <i className={page === i ? "current" : ""} />
+                {chapters[card.id]}
+              </button>
             ))}
-          </div>
+          </nav>
           <div
             className="wrapped-slide"
             onTouchStart={(event) => {
@@ -146,19 +191,75 @@ function WrappedDialog({
                 go(start.x > t.clientX ? 1 : -1);
             }}
           >
-            <StorySlide
-              key={`${recap.year}-${selected.id}`}
-              story={selected}
-              year={recap.year}
-              previous={() => go(-1)}
-              next={() => go(1)}
-              first={page === 0}
-              last={page === cards.length - 1}
-            />
+            {guessing ? (
+              <section className="wrapped-quiz" aria-label="Step record quiz">
+                <svg
+                  viewBox="0 0 360 110"
+                  preserveAspectRatio="xMaxYMin meet"
+                  aria-hidden="true"
+                >
+                  <WrappedGrooves chapter="steps" color={selected.color} />
+                </svg>
+                <span>zoop wrapped</span>
+                <h2>Which day took you furthest?</h2>
+                <p>Your step record was on one of these days.</p>
+                <div className="wrapped-dates">
+                  {dates.map((date) => (
+                    <button key={date} onClick={() => setPicked(date)}>
+                      {dateLabel(date)}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : (
+              <>
+                <WrappedCard
+                  key={selected.id}
+                  svgRef={svg}
+                  story={selected}
+                  year={recap.year}
+                  feedback={selected.id === "steps" ? feedback : ""}
+                />
+                <WrappedReadings story={selected} year={recap.year} />
+              </>
+            )}
+            <div className="wrapped-controls">
+              <button
+                aria-label="Previous card"
+                disabled={page === 0}
+                onClick={() => go(-1)}
+              >
+                <ChevronLeft size={19} />
+              </button>
+              {guessing ? (
+                <button onClick={() => setPicked("skip")}>Show record</button>
+              ) : (
+                <ShareCard
+                  key={`${recap.year}-${selected.id}`}
+                  svg={svg}
+                  filename={`zoop-wrapped-${recap.year}-${selected.id}.png`}
+                />
+              )}
+              <button
+                aria-label={last ? "Replay Wrapped" : "Next card"}
+                onClick={last ? replay : () => go(1)}
+              >
+                {last ? <RotateCcw size={19} /> : <ChevronRight size={19} />}
+              </button>
+            </div>
           </div>
           <span role="status" className="sr-only">
-            Card {page + 1} of {cards.length}. {selected.heading.join(" ")}.{" "}
-            {selected.value}. {selected.detail}.
+            Card {page + 1} of {cards.length}.{" "}
+            {guessing
+              ? "Which day took you furthest?"
+              : [
+                  selected.id === "steps" ? feedback : "",
+                  selected.heading.join(" "),
+                  selected.value,
+                  selected.detail,
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
           </span>
         </>
       )}
@@ -166,28 +267,18 @@ function WrappedDialog({
   );
 }
 
-function StorySlide({
-  story,
-  year,
-  previous,
-  next,
-  first,
-  last,
+function ShareCard({
+  svg,
+  filename,
 }: {
-  story: Story;
-  year: number;
-  previous: () => void;
-  next: () => void;
-  first: boolean;
-  last: boolean;
+  svg: RefObject<SVGSVGElement | null>;
+  filename: string;
 }) {
-  const svg = useRef<SVGSVGElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [sharing, setSharing] = useState(false);
-  const filename = `zoop-wrapped-${year}-${story.id}.png`;
   useEffect(() => {
     const node = svg.current;
     if (!node) return;
@@ -210,7 +301,7 @@ function StorySlide({
       active = false;
       if (href) URL.revokeObjectURL(href);
     };
-  }, [filename, retry]);
+  }, [svg, filename, retry]);
   const canShare = !!file && navigator.canShare?.({ files: [file] });
   async function share() {
     if (!file || sharing) return;
@@ -224,33 +315,19 @@ function StorySlide({
       setSharing(false);
     }
   }
-  return (
-    <>
-      <WrappedCard svgRef={svg} story={story} year={year} />
-      <WrappedReadings story={story} year={year} />
-      <div className="wrapped-controls">
-        <button aria-label="Previous card" disabled={first} onClick={previous}>
-          <ChevronLeft size={19} />
-        </button>
-        {canShare && !error ? (
-          <button onClick={share} disabled={sharing}>
-            <Share2 size={16} />
-            {sharing ? "Sharing…" : "Share card"}
-          </button>
-        ) : url ? (
-          <a download={filename} href={url}>
-            <Download size={16} />
-            Download card
-          </a>
-        ) : error ? (
-          <button onClick={() => setRetry((n) => n + 1)}>Retry image</button>
-        ) : (
-          <button disabled>Preparing image…</button>
-        )}
-        <button aria-label="Next card" disabled={last} onClick={next}>
-          <ChevronRight size={19} />
-        </button>
-      </div>
-    </>
+  return canShare && !error ? (
+    <button onClick={share} disabled={sharing}>
+      <Share2 size={16} />
+      {sharing ? "Sharing…" : "Share card"}
+    </button>
+  ) : url ? (
+    <a download={filename} href={url}>
+      <Download size={16} />
+      Download card
+    </a>
+  ) : error ? (
+    <button onClick={() => setRetry((n) => n + 1)}>Retry image</button>
+  ) : (
+    <button disabled>Preparing image…</button>
   );
 }

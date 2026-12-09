@@ -14,6 +14,24 @@ enum WrappedStory {
     ].compactMap { $0 }
   }
 
+  var chapter: String {
+    switch self {
+    case .cover: "Year"
+    case .steps: "Steps"
+    case .sleep: "Sleep"
+    case .training: "Training"
+    }
+  }
+
+  var ink: Color {
+    switch self {
+    case .cover: Color(red: 0.063, green: 0.098, blue: 0.133)
+    case .steps: Color(red: 0.063, green: 0.11, blue: 0.145)
+    case .sleep: Color(red: 0.102, green: 0.094, blue: 0.149)
+    case .training: Color(red: 0.063, green: 0.125, blue: 0.098)
+    }
+  }
+
   var accent: Color {
     switch self {
     case .sleep: ZoopStyle.sleep
@@ -26,22 +44,40 @@ enum WrappedStory {
 struct WrappedCard: View {
   let story: WrappedStory
   let year: Int
+  var active: Bool? = nil  // Exports are always drawn in their final state.
+  var feedback = ""
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var entered = false
+
+  init(story: WrappedStory, year: Int, active: Bool? = nil, feedback: String = "") {
+    self.story = story
+    self.year = year
+    self.active = active
+    self.feedback = feedback
+  }
+
+  private var revealed: Bool { active != true || reduceMotion || entered }
   private func dateLabel(_ key: String) -> String {
     DayKey.date(key)?.formatted(.dateTime.month(.abbreviated).day()) ?? key
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
-      Text("zoop").font(ZoopType.title2).foregroundStyle(.white)
+      Text("zoop wrapped").font(ZoopType.title2).foregroundStyle(.white)
       switch story {
       case .cover(let recap):
-        headline("Zoop Wrapped")
+        headline("Your year in motion.")
         number(String(year))
-        calendar(recap.calendar)
+        calendar(recap.calendar).mask(alignment: .leading) {
+          Rectangle().scaleEffect(x: revealed ? 1 : 0, anchor: .leading)
+        }
         Text("\(recap.recordedDays) recorded \(recap.recordedDays == 1 ? "day" : "days")")
         if let through = recap.through {
           Text("Through \(dateLabel(through))").font(ZoopType.footnote).foregroundStyle(.secondary)
         }
       case .steps(let record):
+        if !feedback.isEmpty {
+          Text(feedback).font(ZoopType.footnote).foregroundStyle(story.accent)
+        }
         headline("Your biggest step day")
         number(record.steps.formatted())
         Text("steps on \(dateLabel(record.date))")
@@ -53,11 +89,11 @@ struct WrappedCard: View {
         let minutes = (sleep.meanSeconds + 30) / 60
         number("\(minutes / 60)h \(minutes % 60)m")
         Text("per recorded night")
-        moon.accessibilityHidden(true)
+        moon.opacity(revealed ? 1 : 0).offset(y: revealed ? 0 : 10).accessibilityHidden(true)
         Text("\(sleep.nights) nights · \(String(year))").font(ZoopType.footnote).foregroundStyle(
           .secondary)
       case .training(let training):
-        headline("Your year in training")
+        headline("You made time to train.")
         number(training.workouts.formatted())
         Text(
           "\(training.workouts == 1 ? "workout" : "workouts") across \(training.days) \(training.days == 1 ? "day" : "days")"
@@ -67,7 +103,15 @@ struct WrappedCard: View {
           .secondary)
       }
     }.font(ZoopType.title2).foregroundStyle(.white)
-      .frame(maxWidth: .infinity, alignment: .leading).padding(26)
+      .padding(26).frame(maxWidth: .infinity, minHeight: 434, alignment: .leading)
+      .background { WrappedBackdrop(story: story) }
+      .task(id: active) {
+        entered = false
+        guard active == true, !reduceMotion else { return }
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.55)) { entered = true }
+      }
   }
   private func headline(_ text: String) -> some View {
     Text(text).font(ZoopType.font(size: 39, weight: .semibold, relativeTo: .largeTitle)).fixedSize(
@@ -76,6 +120,7 @@ struct WrappedCard: View {
   private func number(_ text: String) -> some View {
     Text(text).font(ZoopType.font(size: 64, weight: .bold, relativeTo: .largeTitle))
       .foregroundStyle(story.accent).lineLimit(1).minimumScaleFactor(0.45)
+      .opacity(revealed ? 1 : 0).offset(y: revealed ? 0 : 9)
   }
   private func calendar(_ slots: [Bool]) -> some View {
     // Align weeks to the viewer's first weekday, including a partial first week.
@@ -118,7 +163,7 @@ struct WrappedCard: View {
           Path(roundedRect: rect, cornerRadius: min(2, pitch * 0.3)),
           with: .color(story.accent.opacity(highlight == nil || highlight == i ? 1 : 0.53)))
       }
-    }.frame(height: 108).accessibilityHidden(true)
+    }.frame(height: 108).scaleEffect(y: revealed ? 1 : 0, anchor: .bottom).accessibilityHidden(true)
   }
   private var moon: some View {
     Canvas { context, size in
@@ -132,5 +177,52 @@ struct WrappedCard: View {
         context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(story.accent))
       }
     }.frame(height: 108)
+  }
+}
+
+struct WrappedBackdrop: View {
+  let story: WrappedStory
+
+  var body: some View {
+    story.ink.overlay(alignment: .topTrailing) {
+      Canvas { context, size in
+        let scale = size.width / 360
+        context.scaleBy(x: scale, y: scale)
+        for i in 0..<10 {
+          var line = Path()
+          var layer = context
+          if case .cover = story {
+            layer.translateBy(x: 330, y: 12)
+            layer.rotate(by: .degrees(-32))
+            let factor = 0.35 + CGFloat(i) * 0.095
+            layer.scaleBy(x: factor, y: factor)
+            line.addEllipse(in: CGRect(x: -128, y: -106, width: 256, height: 212))
+          } else {
+            layer.translateBy(x: 300, y: -44 + CGFloat(i) * 9)
+            switch story {
+            case .steps:
+              line.addLines([
+                CGPoint(x: -150, y: 94), .init(x: -56, y: 0), .init(x: -24, y: 32),
+                .init(x: 94, y: -86), .init(x: 150, y: -30),
+              ])
+            case .sleep:
+              line.move(to: .init(x: -122, y: -26))
+              line.addCurve(
+                to: .init(x: 122, y: -16), control1: .init(x: -62, y: 80),
+                control2: .init(x: 38, y: 110))
+            case .training:
+              line.move(to: .init(x: -140, y: 86))
+              line.addLine(to: .init(x: -72, y: 18))
+              line.addQuadCurve(to: .init(x: -10, y: -10), control: .init(x: -44, y: -10))
+              line.addLine(to: .init(x: 4, y: -10))
+              line.addQuadCurve(to: .init(x: 66, y: -38), control: .init(x: 38, y: -10))
+              line.addLine(to: .init(x: 140, y: -112))
+            case .cover: break
+            }
+          }
+          layer.stroke(line, with: .color(story.accent.opacity(0.34)), lineWidth: 1.6)
+        }
+      }.allowsHitTesting(false)
+    }.clipped().accessibilityHidden(true)
   }
 }

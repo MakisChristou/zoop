@@ -64,15 +64,63 @@ function Graphic({
   });
 }
 
+// A stack of grooves, clipped by the edge of the poster. Each chapter has its own silhouette.
+export function WrappedGrooves({
+  chapter,
+  color,
+}: {
+  chapter: Story["id"];
+  color: string;
+}) {
+  const shape = {
+    cover:
+      "M -128 0 C -128 -77 -77 -106 0 -106 C 77 -106 128 -77 128 0 C 128 77 77 106 0 106 C -77 106 -128 77 -128 0 Z",
+    steps: "M -150 94 L -56 0 L -24 32 L 94 -86 L 150 -30",
+    sleep: "M -122 -26 C -62 80 38 110 122 -16",
+    training:
+      "M -140 86 L -72 18 Q -44 -10 -10 -10 L 4 -10 Q 38 -10 66 -38 L 140 -112",
+  }[chapter];
+  return (
+    <g
+      aria-hidden="true"
+      fill="none"
+      stroke={color}
+      strokeWidth="1.6"
+      opacity=".34"
+    >
+      {Array.from({ length: 10 }, (_, i) => (
+        <path
+          key={i}
+          d={shape}
+          transform={
+            chapter === "cover"
+              ? `translate(330 12) rotate(-32) scale(${0.35 + i * 0.095})`
+              : `translate(300 ${-44 + i * 9})`
+          }
+        />
+      ))}
+    </g>
+  );
+}
+
 // Keep the preview and the exported image on the same drawing, with no external assets.
+const posterInk = {
+  cover: "#101922",
+  steps: "#101c25",
+  sleep: "#1a1826",
+  training: "#102019",
+};
+
 export function WrappedCard({
   story,
   year,
   svgRef,
+  feedback,
 }: {
   story: Story;
   year: number;
   svgRef: Ref<SVGSVGElement>;
+  feedback: string;
 }) {
   const extra = (story.heading.length - 1) * 36;
   const label = [
@@ -88,19 +136,26 @@ export function WrappedCard({
       width="360"
       height="460"
       viewBox="0 0 360 460"
+      tabIndex={-1}
       role="img"
-      aria-label={label}
+      aria-label={[feedback, label].filter(Boolean).join(" ")}
       fontFamily="Arial, Helvetica, sans-serif"
     >
       <title>{label}</title>
-      <rect width="360" height="460" fill="#0a0a0a" />
+      <rect width="360" height="460" fill={posterInk[story.id]} />
+      <WrappedGrooves chapter={story.id} color={story.color} />
       <g
         transform={`translate(24 ${story.heading.length === 2 ? 24 : 42})`}
         fill="#fafafa"
       >
         <text y="22" fontWeight="600" fontSize="18">
-          zoop
+          zoop wrapped
         </text>
+        {feedback && (
+          <text data-feedback="" x="0" y="46" fill={story.color} fontSize="13">
+            {feedback}
+          </text>
+        )}
         {story.heading.map((line, i) => (
           <text
             key={line}
@@ -115,6 +170,7 @@ export function WrappedCard({
         <text
           y={153 + extra}
           fill={story.color}
+          className="wrapped-value"
           fontWeight="700"
           fontSize="59"
           letterSpacing="-2"
@@ -125,7 +181,9 @@ export function WrappedCard({
           {story.detail}
         </text>
         <g transform={`translate(0 ${225 + extra})`}>
-          <Graphic graphic={story.graphic} color={story.color} year={year} />
+          <g className={`wrapped-art wrapped-art-${story.graphic.kind}`}>
+            <Graphic graphic={story.graphic} color={story.color} year={year} />
+          </g>
         </g>
         <text y={360 + extra} fill="#b3b3b3" fontSize="13">
           {story.footnote}
@@ -136,7 +194,13 @@ export function WrappedCard({
 }
 
 export async function cardImage(svg: SVGSVGElement): Promise<Blob> {
-  const drawing = new XMLSerializer().serializeToString(svg);
+  const poster = svg.cloneNode(true) as SVGSVGElement;
+  poster.querySelector("[data-feedback]")?.remove();
+  poster.setAttribute(
+    "aria-label",
+    poster.querySelector("title")?.textContent ?? "",
+  );
+  const drawing = new XMLSerializer().serializeToString(poster);
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing)}`;
   await image.decode();
