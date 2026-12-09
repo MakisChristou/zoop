@@ -53,6 +53,7 @@ import { GoalView } from "./Goals";
 import { recoveryPending } from "./recovery";
 import { RecoveryRing } from "./RecoveryRing";
 import { RecoveryHistory } from "./RecoveryHistory";
+import { WrappedEntry } from "./Wrapped";
 import { stepsTarget } from "./summary";
 import { LoadingBar, LoadingCards, LoadingRings } from "./Loading";
 import {
@@ -1077,6 +1078,7 @@ function DataView({
   if (page === "Trends")
     return (
       <div className="grid">
+        <WrappedEntry key={device} device={device} />
         <Panel title="Time asleep">
           {error("sleeps")}
           {sleepChart}

@@ -1,0 +1,123 @@
+.wrapped-entry {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  font-weight: 500;
+  text-align: start;
+}
+.wrapped-entry svg:first-child {
+  color: var(--blue);
+}
+.wrapped-entry svg:last-child {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.wrapped-dialog {
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 12px;
+  background: #0a0a0a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overscroll-behavior: contain;
+}
+.wrapped-dialog::backdrop {
+  background: rgb(0 0 0 / 78%);
+}
+.wrapped-toolbar,
+.wrapped-controls,
+.wrapped-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.wrapped-toolbar button,
+.wrapped-controls button,
+.wrapped-controls a,
+.wrapped-status button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+}
+.wrapped-toolbar button:enabled:hover,
+.wrapped-controls button:enabled:hover,
+.wrapped-controls a:hover,
+.wrapped-status button:hover {
+  background: var(--panel);
+}
+.wrapped-spacer {
+  flex: 1;
+}
+.wrapped-toolbar span {
+  font-variant-numeric: tabular-nums;
+}
+.wrapped-controls {
+  justify-content: space-between;
+}
+.wrapped-progress {
+  margin: 3px 12px 0;
+}
+.wrapped-progress i {
+  height: 3px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--grid);
+}
+.wrapped-progress i.current {
+  background: var(--text);
+}
+.wrapped-slide > svg {
+  font-family: Geist, Arial, sans-serif;
+  width: 100%;
+  height: auto;
+  max-height: 62dvh;
+  display: block;
+  margin: auto;
+}
+.wrapped-status {
+  text-align: center;
+  padding: clamp(30px, 15vh, 100px) 8px;
+}
+.wrapped-status button {
+  text-decoration: underline;
+}
+.wrapped-dialog .loading-status {
+  min-height: 48px;
+}
+@media (max-width: 480px) {
+  .wrapped-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-width: 100%;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: max(12px, env(safe-area-inset-top)) 12px
+      max(12px, env(safe-area-inset-bottom));
+  }
+  .wrapped-slide {
+    min-height: calc(100% - 55px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .wrapped-slide > svg {
+    flex: 1;
+    min-height: 0;
+  }
+}

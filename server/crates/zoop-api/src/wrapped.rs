@@ -1,9 +1,5 @@
 //! Personalized recap of completed local days. Nothing is published or stored by viewing it.
-use crate::{
-    AppState,
-    error::ApiError,
-    query::{default_tz, validate_tz},
-};
+use crate::{AppState, error::ApiError, query::validate_tz};
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -14,13 +10,13 @@ use zoop_storage::WrappedDay;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct Options {
-    #[serde(default = "default_tz")]
-    tz: String,
+    tz: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 pub(crate) struct Wrapped {
     year: i32,
+    current_year: i32,
     /// Last completed local day included, even when some dates lacked recordings.
     through: Option<NaiveDate>,
     recorded_days: usize,
@@ -50,7 +46,7 @@ struct Training {
     monthly: Vec<i64>,
 }
 
-fn recap(year: i32, through: Option<NaiveDate>, rows: &[WrappedDay]) -> Wrapped {
+fn recap(year: i32, current_year: i32, through: Option<NaiveDate>, rows: &[WrappedDay]) -> Wrapped {
     let steps: Vec<_> = rows
         .iter()
         .filter_map(|row| row.steps.map(|count| (row.day, count)))
@@ -87,6 +83,7 @@ fn recap(year: i32, through: Option<NaiveDate>, rows: &[WrappedDay]) -> Wrapped 
     });
     Wrapped {
         year,
+        current_year,
         through,
         recorded_days: rows.iter().filter(|r| r.recorded).count(),
         calendar: rows.iter().map(|r| r.recorded).collect(),
@@ -98,11 +95,27 @@ fn recap(year: i32, through: Option<NaiveDate>, rows: &[WrappedDay]) -> Wrapped 
 
 pub(crate) async fn get(
     State(state): State<AppState>,
-    Path((device, year)): Path<(String, i32)>,
+    Path((device, period)): Path<(String, String)>,
     Query(q): Query<Options>,
 ) -> Result<Json<Wrapped>, ApiError> {
-    validate_tz(&q.tz)?;
-    let today = state.store.progress_today(&q.tz).await?;
+    let zone = match q.tz {
+        Some(zone) => zone,
+        None => state
+            .store
+            .get_profile(&device)
+            .await?
+            .map(|p| p.tz)
+            .unwrap_or_else(|| "UTC".into()),
+    };
+    validate_tz(&zone)?;
+    let today = state.store.progress_today(&zone).await?;
+    let year = if period == "current" {
+        today.year()
+    } else {
+        period
+            .parse::<i32>()
+            .map_err(|_| ApiError::BadRequest("Invalid year.".into()))?
+    };
     if !(1900..=today.year()).contains(&year) {
         return Err(ApiError::BadRequest(
             "Choose this year or an earlier year.".into(),
@@ -121,10 +134,10 @@ pub(crate) async fn get(
     let rows = if let Some(end) = through {
         state
             .store
-            .wrapped_days(&device, start, end, &q.tz, zoop_analytics::ALGO_VERSION)
+            .wrapped_days(&device, start, end, &zone, zoop_analytics::ALGO_VERSION)
             .await?
     } else {
         Vec::new()
     };
-    Ok(Json(recap(year, through, &rows)))
+    Ok(Json(recap(year, today.year(), through, &rows)))
 }

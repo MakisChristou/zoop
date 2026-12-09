@@ -3,6 +3,7 @@ import ZoopData
 
 struct AnnualRecap: Decodable {
   let year: Int
+  let currentYear: Int
   let through: String?
   let recordedDays: Int
   let calendar: [Bool]
@@ -25,30 +26,27 @@ struct AnnualRecap: Decodable {
 struct WrappedView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
-  @State private var year = Self.currentYear
+  @State private var year: Int?
   @State private var page = 0
   @State private var recap: AnnualRecap?
   @State private var error: String?
   @State private var retry = 0
   @State private var export: WrappedExport?
   @State private var exportFailed = false
-  private static var currentYear: Int {
-    Calendar(identifier: .gregorian).component(.year, from: Date())
-  }
   private var scope: Request {
     Request(
       device: model.dataDevice, connection: Settings.connectionID, year: year,
-      zone: TimeZone.current.identifier, retry: retry)
+      retry: retry)
   }
   private struct Request: Equatable {
     let device, connection: String
-    let year: Int
-    let zone: String
+    let year: Int?
     let retry: Int
   }
   @State private var loaded: Request?
 
   var body: some View {
+    let shownYear = year ?? recap?.year
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -58,18 +56,18 @@ struct WrappedView: View {
         }.accessibilityLabel("Close Wrapped")
         Spacer()
         Button {
-          year -= 1
+          if let shownYear { year = shownYear - 1 }
         } label: {
           Image(systemName: "chevron.left").frame(width: 44, height: 44)
         }
-        .disabled(year <= 1900).accessibilityLabel("Previous year")
-        Text(String(year)).font(ZoopType.headline).monospacedDigit()
+        .disabled(shownYear == nil || shownYear == 1900).accessibilityLabel("Previous year")
+        Text(shownYear.map(String.init) ?? "—").font(ZoopType.headline).monospacedDigit()
         Button {
-          year += 1
+          if let shownYear { year = shownYear + 1 }
         } label: {
           Image(systemName: "chevron.right").frame(width: 44, height: 44)
         }
-        .disabled(year >= Self.currentYear).accessibilityLabel("Next year")
+        .disabled(recap == nil || shownYear == recap?.currentYear).accessibilityLabel("Next year")
       }.padding(.horizontal, 12)
       if let error, loaded == scope {
         Spacer()
@@ -79,7 +77,7 @@ struct WrappedView: View {
       } else if let recap, loaded == scope {
         if recap.recordedDays == 0 {
           Spacer()
-          Text("No recorded days in \(String(year)).").font(ZoopType.title)
+          Text("No recorded days in \(String(recap.year)).").font(ZoopType.title)
             .multilineTextAlignment(.center).padding()
           Spacer()
         } else {
@@ -155,8 +153,8 @@ struct WrappedView: View {
     }
     do {
       let result: AnnualRecap = try await ZoopAPI.get(
-        "v1/devices/\(request.device)/wrapped/\(request.year)", query: ["tz": request.zone])
-      guard !Task.isCancelled, request == scope, result.year == request.year else { return }
+        "v1/devices/\(request.device)/wrapped/\(request.year.map(String.init) ?? "current")")
+      guard !Task.isCancelled, request == scope, request.year == nil || result.year == request.year else { return }
       recap = result
       loaded = request
     } catch {

@@ -1,0 +1,204 @@
+import type { Ref } from "react";
+import { addDays } from "./calendar";
+import type { Story } from "./wrappedCards";
+
+function Graphic({
+  graphic,
+  color,
+  year,
+}: Pick<Story, "graphic" | "color"> & { year: number }) {
+  if (graphic.kind === "calendar") {
+    const offset = (new Date(Date.UTC(year, 0, 1)).getUTCDay() + 6) % 7;
+    const pitch = Math.min(
+      12,
+      312 / Math.max(1, Math.ceil((offset + graphic.slots.length) / 7)),
+    );
+    return graphic.slots.map((present, i) => (
+      <rect
+        key={i}
+        x={Math.floor((i + offset) / 7) * pitch}
+        y={((i + offset) % 7) * pitch}
+        width={pitch * 0.8}
+        height={pitch * 0.8}
+        rx={pitch * 0.13}
+        fill={present ? color : "#242424"}
+      />
+    ));
+  }
+  if (graphic.kind === "moon") {
+    return Array.from({ length: 13 }, (_, i) => {
+      const y = 52 * ((i + 0.5) / 6.5 - 1);
+      const half = Math.sqrt(Math.max(0, 52 ** 2 - y ** 2));
+      const bite =
+        Math.abs(y) < 43 ? Math.sqrt(Math.max(0, 46 ** 2 - y ** 2)) : 0;
+      return (
+        <rect
+          key={i}
+          x={52 - half}
+          y={52 + y}
+          width={Math.max(4, Math.min(2 * half, half + 20 - bite))}
+          height="4"
+          rx="2"
+          fill={color}
+        />
+      );
+    });
+  }
+  const pitch = 312 / Math.max(1, graphic.values.length);
+  const max = Math.max(1, ...graphic.values.map((n) => n ?? 0));
+  return graphic.values.map((n, i) => {
+    if (n === null || n <= 0) return null;
+    const height = Math.max(1, (n / max) * 104);
+    return (
+      <rect
+        key={i}
+        x={i * pitch}
+        y={104 - height}
+        width={pitch * 0.77}
+        height={height}
+        rx={Math.min(2, pitch * 0.3)}
+        fill={color}
+        opacity={graphic.peak === undefined || graphic.peak === i ? 1 : 0.53}
+      />
+    );
+  });
+}
+
+// Keep the preview and the exported image on the same drawing, with no external assets.
+export function WrappedCard({
+  story,
+  year,
+  svgRef,
+}: {
+  story: Story;
+  year: number;
+  svgRef: Ref<SVGSVGElement>;
+}) {
+  const extra = (story.heading.length - 1) * 36;
+  const label = [
+    story.heading.join(" "),
+    story.value,
+    story.detail,
+    story.footnote,
+  ].join(". ");
+  return (
+    <svg
+      ref={svgRef}
+      xmlns="http://www.w3.org/2000/svg"
+      width="360"
+      height="460"
+      viewBox="0 0 360 460"
+      role="img"
+      aria-label={label}
+      fontFamily="Arial, Helvetica, sans-serif"
+    >
+      <title>{label}</title>
+      <rect width="360" height="460" fill="#0a0a0a" />
+      <g
+        transform={`translate(24 ${story.heading.length === 2 ? 24 : 42})`}
+        fill="#fafafa"
+      >
+        <text y="22" fontWeight="600" fontSize="18">
+          zoop
+        </text>
+        {story.heading.map((line, i) => (
+          <text
+            key={line}
+            y={80 + i * 36}
+            fontWeight="600"
+            fontSize="35"
+            letterSpacing="-1.4"
+          >
+            {line}
+          </text>
+        ))}
+        <text
+          y={153 + extra}
+          fill={story.color}
+          fontWeight="700"
+          fontSize="59"
+          letterSpacing="-2"
+        >
+          {story.value}
+        </text>
+        <text y={195 + extra} fontSize="20">
+          {story.detail}
+        </text>
+        <g transform={`translate(0 ${225 + extra})`}>
+          <Graphic graphic={story.graphic} color={story.color} year={year} />
+        </g>
+        <text y={360 + extra} fill="#b3b3b3" fontSize="13">
+          {story.footnote}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+export async function cardImage(svg: SVGSVGElement): Promise<Blob> {
+  const drawing = new XMLSerializer().serializeToString(svg);
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing)}`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1380;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Image export unavailable");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("Image export unavailable")),
+      "image/png",
+    ),
+  );
+}
+
+export function WrappedReadings({
+  story,
+  year,
+}: {
+  story: Story;
+  year: number;
+}) {
+  const { graphic } = story;
+  if (graphic.kind === "moon") return null;
+  const start = `${year}-01-01`;
+  const rows =
+    graphic.kind === "calendar"
+      ? graphic.slots.map((present, i) => [
+          addDays(start, i),
+          present ? "Recorded" : "No recording",
+        ])
+      : graphic.values.map((n, i) => [
+          graphic.dayOffset === undefined
+            ? `${year}-${String(i + 1).padStart(2, "0")}`
+            : addDays(start, i + graphic.dayOffset),
+          n === null ? "No reading" : n.toLocaleString(),
+        ]);
+  return (
+    <table className="sr-only" aria-label={story.heading.join(" ")}>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>
+            {story.id === "cover"
+              ? "Recording"
+              : story.id === "steps"
+                ? "Steps"
+                : "Workouts"}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([date, value]) => (
+          <tr key={date}>
+            <th scope="row">{date}</th>
+            <td>{value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

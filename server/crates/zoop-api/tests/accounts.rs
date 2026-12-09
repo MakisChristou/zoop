@@ -146,6 +146,33 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
     assert_eq!(recap["recorded_days"], 4);
     assert_eq!(recap["step_record"]["steps"], 127);
     assert_eq!(recap["step_record"]["date"], "2024-01-02");
+    db.sql("INSERT INTO profiles(device_id,tz) VALUES('TEST-RELIABILITY','Asia/Nicosia') ON CONFLICT(device_id) DO UPDATE SET tz=excluded.tz").await;
+    let (implicit_status, implicit, _) = req(
+        &app,
+        "GET",
+        &format!("{base}/2024"),
+        Some(&owner),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(implicit_status, StatusCode::OK);
+    assert_eq!(implicit, recap);
+    let (current_status, latest, _) = req(
+        &app,
+        "GET",
+        &format!("{base}/current"),
+        Some(&owner),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(current_status, StatusCode::OK);
+    assert_eq!(
+        latest["current_year"],
+        db.store.local_today("Asia/Nicosia").await.unwrap().year()
+    );
+    assert_eq!(latest["year"], latest["current_year"]);
     assert_eq!(recap["step_record"]["days"], 2);
     assert!(recap["step_record"]["series"][0].is_null());
     assert_eq!(recap["sleep"], json!({"mean_seconds":25200,"nights":3}));

@@ -26,7 +26,7 @@ def wrapped_fixture(year):
     end = min(start.replace(year=year + 1), today)
     length = max(0, (end - start).days)
     series = [None] * length
-    result = dict(year=year, through=(end - timedelta(days=1)).date().isoformat() if length else None,
+    result = dict(year=year, current_year=today.year, through=(end - timedelta(days=1)).date().isoformat() if length else None,
                   recorded_days=0, calendar=[False] * length, step_record=None, sleep=None, training=None)
     if year != today.year - 1:
         return result
@@ -193,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         limit = int(query.get('limit', ['120'])[0])
         if device == 'WRAPPED-TEST' and route.startswith('wrapped/'):
-            return self.send(wrapped_fixture(int(parts[-1])))
+            return self.send(wrapped_fixture(today.year if parts[-1] == 'current' else int(parts[-1])))
         if device.startswith('RINGS-HELD-') and (route in ('sleeps', 'days', 'weight-goal') or route.endswith('/insights') or route.endswith('/steps')):
             self.held_response = held_devices.setdefault(device, threading.Event())
         if device.startswith('RINGS-SLOW-') and (route in ('sleeps', 'days', 'weight-goal') or route.endswith('/insights') or route.endswith('/steps')):

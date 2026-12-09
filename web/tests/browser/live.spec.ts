@@ -28,6 +28,19 @@ test("real API: private data, admin stats, read-only access and session logout",
       page.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
+    if (name === "Trends") {
+      await page.getByRole("button", { name: "Zoop Wrapped" }).click();
+      const dialog = page.getByRole("dialog", { name: "Zoop Wrapped" });
+      const current = await page.request.get(
+        "/v1/devices/DEMO-A/wrapped/current",
+      );
+      expect(current.status()).toBe(200);
+      const recap = await current.json();
+      await expect(
+        dialog.getByText(`No recorded days in ${recap.year}.`),
+      ).toBeVisible();
+      await dialog.getByRole("button", { name: "Close Wrapped" }).click();
+    }
   }
   await page.getByRole("button", { name: "Edit goal", exact: true }).click();
   await page.getByLabel("Goal", { exact: true }).selectOption("cut");
@@ -105,6 +118,9 @@ test("real API: private data, admin stats, read-only access and session logout",
     "89.7",
   );
   expect((await page.request.get("/v1/admin/stats")).status()).toBe(403);
+  expect(
+    (await page.request.get("/v1/devices/DEMO-A/wrapped/current")).status(),
+  ).toBe(404);
   expect((await page.request.get("/v1/devices/DEMO-A/profile")).status()).toBe(
     404,
   );

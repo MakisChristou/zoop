@@ -41,10 +41,11 @@ effective corrections, removed sessions, missing data and DST day length.
 
 ## Zoop Wrapped
 
-The private iPhone recap in Trends uses `GET /v1/devices/{device}/wrapped/{year}?tz=Europe/London`.
+The private recap in iPhone and web Trends uses `GET /v1/devices/{device}/wrapped/{year}`. Use `current` to open the current year.
+Both apps follow the strap profile’s time zone, with UTC as the fallback. API clients can override it with the `tz` query parameter.
 The current year includes completed local dates through yesterday. Earlier years use the full calendar year.
 The cover counts distinct dates with sensor samples, a usable main sleep, or a finished workout.
 
 The step card needs two measured days and a positive peak. It uses walking-filtered counts, keeps gaps, and gives a tie to the earliest date.
 The sleep card averages at least three completed main sleeps, dated by wake time, with at most two minutes of missing recording per night.
-Training counts active, processed workouts by local start date. Sharing exports the selected card as an image on the iPhone.
+Training counts active, processed workouts by local start date. Both apps export just the selected card as an image. Browsers with file sharing open the system share sheet. Other browsers download a PNG.
