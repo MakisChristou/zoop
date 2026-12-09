@@ -33,6 +33,7 @@ pub use health_store::{
 pub use recovery_store::RecoveryJob;
 mod label_store;
 pub use insight_store::{InsightNight, InsightSnapshot};
+mod morning_check_in;
 mod operation;
 mod profile_photo_store;
 mod profile_store;

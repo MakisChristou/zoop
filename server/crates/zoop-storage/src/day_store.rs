@@ -174,6 +174,12 @@ impl PostgresStore {
             .bind(tz)
             .fetch_one(self.pool())
             .await
-            .map_err(|source| StorageError::unavailable(StoreOperation::LocalDay, source))
+            .map_err(|source| {
+                if source.as_database_error().and_then(|e| e.code()).as_deref() == Some("22023") {
+                    StorageError::InvalidQuery("unknown time zone".into())
+                } else {
+                    StorageError::unavailable(StoreOperation::LocalDay, source)
+                }
+            })
     }
 }

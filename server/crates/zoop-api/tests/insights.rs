@@ -738,6 +738,7 @@ async fn overnight_notice_needs_matched_settled_evidence_and_never_changes_recov
     let (status, initial) = get(&db, &path, true).await;
     assert_eq!(status, 200);
     assert_eq!(initial["unusual_overnight"], true);
+    assert_eq!(initial["overnight_wake_at"], "2025-01-22T08:00:00Z");
     let (_, other_zone) = get(&db, &path.replace("UTC", "Europe/London"), true).await;
     assert!(other_zone.get("unusual_overnight").is_none());
     db.sql(&format!(
@@ -748,6 +749,7 @@ async fn overnight_notice_needs_matched_settled_evidence_and_never_changes_recov
     .await;
     let (_, pending) = get(&db, &path, true).await;
     assert!(pending.get("unusual_overnight").is_none());
+    assert!(pending.get("overnight_wake_at").is_none());
     db.sql("UPDATE analysis_jobs SET completed_generation=generation")
         .await;
     assert_eq!(get(&db, &path, true).await.1["unusual_overnight"], true);

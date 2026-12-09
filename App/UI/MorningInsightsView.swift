@@ -66,7 +66,7 @@ struct MorningInsightsView: View {
                 VStack(alignment: .leading, spacing: 8) { summaryDate; summaryStatus }
             }
             if morning.showsOvernightNotice(for: scope) {
-                Text("Resting heart rate and skin temperature were higher than usual overnight. HRV was lower.")
+                Text("Resting heart rate and wrist temperature were higher than usual, and HRV was lower. This can happen when you’re coming down with something or after a hard workout.")
                     .font(ZoopType.subheadline)
                     .foregroundStyle(ZoopStyle.secondary)
                     .fixedSize(horizontal: false, vertical: true)

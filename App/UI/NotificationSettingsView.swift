@@ -22,6 +22,16 @@ struct NotificationSettingsView: View {
                 }
             } header: { Text("Daily check-ins") } footer: { Text("Skipped once you’ve checked in.") }
             .listRowBackground(ZoopStyle.surface)
+            if !model.morningScope.isEmpty {
+                Section {
+                    Toggle("Morning heads-up", isOn: Binding(get: { model.morningHeadsUp.enabled(model.morningScope) }, set: {
+                        model.morningHeadsUp.setEnabled($0, scope: model.morningScope)
+                        if $0 { requestPermission() }
+                    })).accessibilityIdentifier("morningHeadsUpEnabled")
+                } footer: {
+                    Text("A quiet notification if three readings are unusual shortly after you wake.")
+                }.listRowBackground(ZoopStyle.surface)
+            }
             Section("My WHOOP") {
                 Toggle("Battery alerts", isOn: Binding(get: { model.battery.alertsEnabled }, set: { model.battery.alertsEnabled = $0; requestPermission() }))
                 if OffBodyMonitor.available {
@@ -60,7 +70,7 @@ struct NotificationSettingsView: View {
             .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.battery.refreshAuthorization(); model.refreshReminders() } } }
     }
     private func requestPermission() {
-        guard ((model.stepsReminder.enabled || model.stepsReminder.completion.enabled) && model.weeklyWeight.goal?.dailyStepsGoal != nil) || model.health.canRemind || (BuildFeatures.manualECG && model.reminders.ecgEnabled) || model.battery.alertsEnabled || (OffBodyMonitor.available && model.offBody.enabled) else { return }
+        guard model.morningHeadsUp.enabled(model.morningScope) || ((model.stepsReminder.enabled || model.stepsReminder.completion.enabled) && model.weeklyWeight.goal?.dailyStepsGoal != nil) || model.health.canRemind || (BuildFeatures.manualECG && model.reminders.ecgEnabled) || model.battery.alertsEnabled || (OffBodyMonitor.available && model.offBody.enabled) else { return }
         Task { await model.battery.requestNotificationsIfNeeded(); model.refreshReminders() }
     }
     private func time(get: @escaping () -> Int, set: @escaping (Int) -> Void) -> Binding<Date> {

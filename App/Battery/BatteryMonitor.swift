@@ -15,6 +15,8 @@ final class BatteryMonitor: NSObject, UNUserNotificationCenterDelegate {
     var openBattery = false
     /// Set from a tapped session notification; the Activity tab clears it once shown.
     var openWorkout: Int64?
+    struct MorningLink: Hashable { let scope: String; let wake: Date }
+    var openMorning: MorningLink?
     var openWeightScope: String?
     var openStepsScope: String?
     var openWeeklyWeightScope: String?
@@ -266,6 +268,8 @@ final class BatteryMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func openNotification(destination: String?, scope: String?, id: Int64?) {
         switch destination {
+        case "morning":
+            if let scope, let id { openMorning = MorningLink(scope: scope, wake: Date(timeIntervalSince1970: TimeInterval(id))) }
         case "battery": openBattery = true
         case "weight": openWeightScope = scope
         case "weeklyWeight": openWeeklyWeightID = id; openWeeklyWeightScope = scope

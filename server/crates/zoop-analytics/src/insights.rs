@@ -96,6 +96,9 @@ pub struct MorningInsights {
     /// Optional display cue from a settled, coverage-checked personal comparison.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unusual_overnight: bool,
+    /// End of the qualifying main sleep, for fresh local notifications.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overnight_wake_at: Option<chrono::DateTime<chrono::Utc>>,
     pub timing: Timing,
     pub outlook: Outlook,
     pub recovery: crate::recovery::Recovery,
@@ -150,6 +153,7 @@ pub fn calculate_with_recovery(
         metrics,
         observations,
         unusual_overnight: false,
+        overnight_wake_at: None,
     }
 }
 fn reading<'a>(n: &'a Night, key: &str) -> &'a Reading {

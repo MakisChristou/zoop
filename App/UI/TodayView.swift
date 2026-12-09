@@ -6,6 +6,7 @@ import SwiftUI
 struct TodayView: View {
     let openSleep: (ZoopAPI.Night?) -> Void
     let openActivity: (Date) -> Void
+    var initialMorningDay: Date? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -70,6 +71,9 @@ struct TodayView: View {
             .navigationDestination(for: ZoopAPI.Workout.self) { WorkoutDetailView(workout: $0) }
             .navigationDestination(for: StepsView.Scope.self) { StepsView(initialScope: $0, day: viewedDay) }
             .onAppear(perform: applyDemoRoute)
+            .task(id: initialMorningDay) {
+                if let day = initialMorningDay { selectedDay = Calendar.current.isDateInToday(day) ? nil : Calendar.current.startOfDay(for: day) }
+            }
             .refreshable { await loadHistory() }
         }
         .onChange(of: model.sleep.changeToken) { _, _ in Task { await loadHistory() } }
@@ -153,47 +157,38 @@ struct TodayView: View {
     private var stepTarget: Int? { CutTargets.steps(goal: model.weeklyWeight.goal, day: viewedDay, now: now) }
 
     private var outlookStatus: some View {
-        let updating = morning.loading || insights?.state == "updating" || insights?.state == "awaiting_sync"
+        let updating = insights?.state == "updating" || insights?.state == "awaiting_sync" || (morning.loading && insights == nil)
         let title = insights?.outlookTitle ?? (morning.failed(for: insightScope) ? "Retry" : "—")
-        let notice = morning.showsOvernightNotice(for: insightScope) ? "Three readings were unusual overnight." : nil
+        let unusual = morning.showsOvernightNotice(for: insightScope)
         let spokenTitle = updating && title == "—" ? "Loading" : title
-        return NavigationLink { MorningInsightsView(day: viewedDay) } label: {
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 12))
-            VStack(alignment: .leading, spacing: 0) {
-                layout {
-                    Text("Outlook").foregroundStyle(ZoopStyle.secondary)
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
-                    HStack(spacing: 8) {
-                        if updating {
-                            ProgressView().controlSize(.mini).tint(ZoopStyle.secondary)
+        return VStack(alignment: .leading, spacing: 8) {
+            NavigationLink { MorningInsightsView(day: viewedDay) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "sunrise").foregroundStyle(unusual ? ZoopStyle.typical : ZoopStyle.secondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(unusual ? (isViewingToday ? "Consider an easier day" : "Unusual overnight readings") : "Morning outlook")
+                            .font(ZoopType.title3)
+                        if unusual {
+                            Text("Resting heart rate and wrist temperature rose. HRV dipped.")
+                                .font(ZoopType.subheadline).foregroundStyle(ZoopStyle.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(updating && title == "—" ? "Updating" : title)
-                            .foregroundStyle(title == "—" || title == "Retry" || updating ? ZoopStyle.secondary : outlookColor)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
                     }
-                }
-                .font(ZoopType.subheadline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                if let notice {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "waveform.path.ecg").foregroundStyle(ZoopStyle.typical)
-                        Text(notice).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if !unusual {
+                        if updating { ProgressView().controlSize(.mini) }
+                        else { Text(title).font(ZoopType.subheadline).foregroundStyle(outlookColor) }
                     }
-                    .font(ZoopType.subheadline)
-                    .padding(.bottom, 10)
-                }
+                    Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore).accessibilityLabel("Outlook")
+                .accessibilityValue(unusual ? "\(spokenTitle). Three readings were unusual overnight." : spokenTitle)
             }
-            .padding(.vertical, 2)
-            .overlay(alignment: .top) { Rectangle().fill(ZoopStyle.separator.opacity(0.7)).frame(height: 0.5) }
-            .overlay(alignment: .bottom) { Rectangle().fill(ZoopStyle.separator.opacity(0.7)).frame(height: 0.5) }
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .ignore).accessibilityLabel("Outlook")
-            .accessibilityValue(notice.map { "\(spokenTitle). \($0)" } ?? spokenTitle)
-        }
-        .buttonStyle(.plain).accessibilityIdentifier("openMorningInsights")
-        .accessibilityHint("Opens your nightly comparisons")
+            .buttonStyle(.plain).accessibilityIdentifier("openMorningInsights")
+            .accessibilityHint("Opens your nightly comparisons")
+            MorningCheckInView(scope: insightScope, today: isViewingToday).id(insightScope)
+        }.zoopCard(padding: 14)
     }
 
     private var outlookColor: Color {

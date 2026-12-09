@@ -85,6 +85,29 @@ import XCTest
             app.terminate()
         }
     }
+    func testMorningCheckInPersistsAndCanBeChanged() {
+        for state in ["unusual", "average"] {
+            let app = launch(state: state)
+            let off = app.buttons["morningFeeling-off"]
+            XCTAssertTrue(off.waitForExistence(timeout: 20))
+            off.tap()
+            let selected = NSPredicate(format: "selected == true")
+            expectation(for: selected, evaluatedWith: off)
+            waitForExpectations(timeout: 5)
+            app.terminate()
+            let restored = launch(state: state)
+            let saved = restored.buttons["morningFeeling-off"]
+            expectation(for: selected, evaluatedWith: saved)
+            waitForExpectations(timeout: 10)
+            restored.buttons["morningFeeling-fine"].tap()
+            expectation(for: selected, evaluatedWith: restored.buttons["morningFeeling-fine"])
+            waitForExpectations(timeout: 5)
+            shot(restored, "Morning check-in " + state)
+            XCTAssertTrue(restored.buttons["morningFeeling-fine"].exists)
+            restored.terminate()
+        }
+    }
+
     func testCompactCardStates() {
         for (state, title) in [("average", "Average"), ("good", "Good"), ("low", "Low"), ("learning", "Learning"), ("limited", "Limited data"), ("updating", "Updating"), ("no_sleep", "No sleep")] {
             let app = launch(state: state)

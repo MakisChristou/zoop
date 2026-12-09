@@ -1,9 +1,22 @@
 # Overnight signals replay
 
 This offline example shares the comparison used by the private Morning
-insights endpoint. On iPhone, the Outlook row can show “Three readings were
-unusual overnight.” Tapping it opens Morning insights and names the changes.
+insights endpoint. On iPhone, the Today card explains unusual overnight readings.
+Tapping its heading opens Morning insights.
 A quiet or missing result provides no reassurance about health.
+
+The iPhone Today card accepts a voluntary **Feel fine** or **Feel off** entry,
+including on quiet mornings. The private server journal stores the answer and
+report time for that wake date. You can change today's answer and view previous
+entries by paging back. Account deletion removes the entries.
+
+Turn on **Morning heads-up** in Profile → Notifications to try a local alert.
+Zoop checks while iOS lets the app run. A notification requires a settled night
+ending after opt-in, on the current local day, within the past three hours and
+between 05:00 and 15:00 local time. Repeated and adjacent flagged mornings
+stay quiet after the first notification. A correction to an already observed
+quiet morning stays in the chart. The lock screen displays a generic prompt;
+the readings appear inside Zoop.
 
 ## What this checks
 

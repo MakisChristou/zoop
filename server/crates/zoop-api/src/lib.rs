@@ -11,6 +11,7 @@ mod error;
 mod health;
 mod ingest;
 mod insights;
+mod morning_check_in;
 mod processing;
 mod profile;
 mod profile_photo;
@@ -103,6 +104,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/v1/devices/{deviceId}/days/{date}/insights",
             get(insights::insights),
+        )
+        .route(
+            "/v1/devices/{deviceId}/days/{date}/morning-check-in",
+            get(morning_check_in::get).put(morning_check_in::put),
         )
         .route("/v1/ingest", post(ingest))
         .route("/v2/ingest", post(ingest_v2))

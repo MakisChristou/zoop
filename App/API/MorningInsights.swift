@@ -117,6 +117,7 @@ struct MorningInsights: Decodable, Sendable {
     let observations: [String]
     /// Only the server can qualify an overnight comparison.
     let unusualOvernight: Bool?
+    let overnightWakeAt: Date?
     let timing: Timing
     // Older servers remain readable, without inventing an assessment on the phone.
     private var outlookState: String { outlook?.state ?? (state == "ready" ? "learning" : state) }

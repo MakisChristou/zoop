@@ -46,9 +46,18 @@ pub async fn morning_insights(
         .map(serde_json::from_value)
         .transpose()?;
     // Keep the display cue out of Recovery history and its cache identity.
-    let unusual = crate::overnight::unusual(day, tz, &snapshot);
+    let outcome = crate::overnight::outcome(day, tz, &snapshot);
+    let wake_at = snapshot
+        .nights
+        .iter()
+        .find(|row| row.day == day)
+        .map(|row| row.end_ts);
     let mut brief = from_snapshot_with_recovery(day, tz, snapshot, cached);
-    brief.unusual_overnight = brief.state == "ready" && unusual;
+    brief.unusual_overnight =
+        brief.state == "ready" && outcome == crate::overnight::Outcome::Unusual;
+    if brief.state == "ready" && outcome != crate::overnight::Outcome::Insufficient {
+        brief.overnight_wake_at = wake_at;
+    }
     Ok(Some(brief))
 }
 pub(crate) fn from_snapshot(

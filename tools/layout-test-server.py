@@ -23,6 +23,7 @@ def stamp(value):
 nights, days, sessions, weights = [], [], [], []
 recovery_history_reads = {}
 sleep_goals = {}
+morning_check_ins = {}
 for i in range(120):
     day = today - timedelta(days=i)
     end = day + timedelta(hours=8)
@@ -252,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                               for i in range(0, int((end-start).total_seconds()), 30) if not (device.startswith('DESIGN-SLEEP-') and 10800 < i < 11400)])
         if route.startswith('sleep-sessions/'):
             return self.send(next((s for s in sleep_rows(device) if str(s['id']) == parts[-1]), {}))
+        if route.endswith('/morning-check-in'):
+            return self.send(dict(feeling=morning_check_ins.get((device, parts[-2]))))
         if route.endswith('/insights'):
             if device == 'RINGS-EMPTY': return self.send(dict(error='Synthetic unavailable'), 503)
             if device == 'SLEEP-COMPARISON': return self.send(dict(error='Synthetic insights unavailable'), 503)
@@ -333,6 +336,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         row = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
+        if self.path.endswith('/morning-check-in'):
+            parts = self.path.strip('/').split('/')
+            morning_check_ins[(parts[2], parts[-2])] = row['feeling']
+            return self.send(dict(feeling=row['feeling']))
         if self.path.endswith('/sleep-goal'):
             device = self.path.strip('/').split('/')[2]
             if not row.get('initialize_only') or device not in sleep_goals: sleep_goals[device] = row['minutes']

@@ -104,6 +104,102 @@ async fn login(app: &Router, email: &str) -> String {
 }
 #[tokio::test]
 #[ignore = "requires development Postgres"]
+async fn private_morning_check_in() {
+    let (db, app, _, member) = setup().await;
+    let today = db.store.local_today("UTC").await.unwrap();
+    let path = format!(
+        "/v1/devices/{}/days/{today}/morning-check-in",
+        support::DEVICE
+    );
+    let phone = Some("owner-phone-token");
+    assert_eq!(
+        req(
+            &app,
+            "PUT",
+            &path,
+            None,
+            phone,
+            json!({"feeling":"off","timezone":"Invalid/Zone"})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        req(&app, "GET", &path, None, None, Value::Null).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        req(&app, "GET", &path, Some(&member), None, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        req(&app, "GET", &path, None, phone, Value::Null).await.1,
+        json!({"feeling":null})
+    );
+    for answer in ["off", "off", "fine"] {
+        let response = req(
+            &app,
+            "PUT",
+            &path,
+            None,
+            phone,
+            json!({"feeling":answer,"timezone":"UTC"}),
+        )
+        .await;
+        assert_eq!(response.0, StatusCode::OK);
+        assert_eq!(response.1["feeling"], answer);
+    }
+    assert_eq!(
+        req(&app, "GET", &path, None, phone, Value::Null).await.1["feeling"],
+        "fine"
+    );
+    let other = path.replace(support::DEVICE, "OTHER");
+    assert_eq!(
+        req(
+            &app,
+            "PUT",
+            &other,
+            None,
+            phone,
+            json!({"feeling":"off","timezone":"UTC"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        req(
+            &app,
+            "PUT",
+            &path.replace(&today.to_string(), "2000-01-01"),
+            None,
+            phone,
+            json!({"feeling":"off","timezone":"UTC"})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert!(
+        req(
+            &app,
+            "PUT",
+            &path,
+            None,
+            phone,
+            json!({"feeling":"maybe","timezone":"UTC"})
+        )
+        .await
+        .0
+        .is_client_error()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires development Postgres"]
 async fn every_device_route_enforces_ownership_and_browser_write_policy() {
     let (_db, app, owner, member) = setup().await;
     // Derive the matrix from the actual router so future endpoints cannot silently escape this test.

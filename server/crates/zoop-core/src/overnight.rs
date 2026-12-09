@@ -167,15 +167,15 @@ fn record(row: &InsightNight) -> Option<Night> {
     })
 }
 
-pub(crate) fn unusual(day: NaiveDate, tz: &str, snapshot: &InsightSnapshot) -> bool {
+pub(crate) fn outcome(day: NaiveDate, tz: &str, snapshot: &InsightSnapshot) -> Outcome {
     if snapshot.pending
         || snapshot
             .nights
             .iter()
             .any(|row| row.day_count != 1 || row.timezone != tz)
     {
-        return false;
+        return Outcome::Insufficient;
     }
     index(snapshot.nights.iter().filter_map(record))
-        .is_ok_and(|days| assess(&days, day) == Outcome::Unusual)
+        .map_or(Outcome::Insufficient, |days| assess(&days, day))
 }

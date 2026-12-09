@@ -29,6 +29,17 @@ final class AppModel {
     let strap: StrapManager
     let ecg: ECGRecorder
     let battery = BatteryMonitor()
+    let morningHeadsUp = MorningHeadsUp()
+    var morningScope: String {
+        guard !dataDevice.isEmpty else { return "" }
+        return Settings.healthScope(device: dataDevice, credential: accountCredential)
+    }
+    func refreshMorningHeadsUp() {
+        let scope = morningScope, device = dataDevice
+        morningHeadsUp.refresh(device: device, scope: scope) { [weak self] in
+            self?.morningScope == scope && self?.dataDevice == device && Settings.healthScope(device: device) == scope
+        }
+    }
     let reminders = DailyReminderScheduler()
     let weeklyWeight = WeeklyWeightStore()
     let stepsReminder = StepGoalReminder()
@@ -87,6 +98,7 @@ final class AppModel {
                 guard let self, self.reminderConnection != Settings.connectionID || self.accountCredential != Settings.credential else { return }
                 self.reminderConnection = Settings.connectionID
                 self.accountCredential = Settings.credential
+                self.refreshMorningHeadsUp()
                 self.ecg.accountChanged()
                 self.sleep.activate(self.dataDevice)
                 self.activity.activate(self.dataDevice)
@@ -236,6 +248,7 @@ final class AppModel {
 
     func flush() async {
         guard !accountErasureInProgress && !erasingAccount else { return }
+        refreshMorningHeadsUp()
         writer?.retry()
         guard let uploader, let baseURL = Settings.serverURL, Settings.isConfigured, !strap.serial.isEmpty, !isUploading else { return }
         let device = strap.serial, connection = Settings.connectionID
@@ -300,6 +313,7 @@ final class AppModel {
             try await photo.eraseLocal(keys: receipt.photoKeys)
             try await storage.eraseDevices(receipt.devices)
             for scope in receipt.scopes {
+                morningHeadsUp.erase(scope)
                 UserDefaults.standard.removeObject(forKey: "weeklyWeight." + scope)
                 UserDefaults.standard.removeObject(forKey: "stepsReminder." + scope)
             }

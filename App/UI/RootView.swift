@@ -12,6 +12,7 @@ struct RootView: View {
     @State private var goalLink: GoalLink?
     @AppStorage("weightUnit") private var weightUnit = "kg"
     @State private var selection = Tab.today
+    @State private var morningLanding: BatteryMonitor.MorningLink?
     @State private var sleepDay: Date?
     @State private var selectedNight: ZoopAPI.Night?
     @State private var selectedActivityDay: Date?
@@ -26,7 +27,8 @@ struct RootView: View {
         // Reserve real space so pushed scroll views cannot extend beneath navigation.
         VStack(spacing: 0) {
             TabView(selection: $selection) {
-                TodayView(openSleep: { selectedNight = $0; sleepRequest = UUID(); selection = .sleep }, openActivity: { selectedActivityDay = $0; activityRequest = UUID(); selection = .activity })
+                TodayView(openSleep: { selectedNight = $0; sleepRequest = UUID(); selection = .sleep }, openActivity: { selectedActivityDay = $0; activityRequest = UUID(); selection = .activity }, initialMorningDay: morningLanding?.wake)
+                    .id(morningLanding)
                     .tabItem { Label("Today", systemImage: "square.grid.2x2") }
                     .tag(Tab.today)
                     .toolbar(.hidden, for: .tabBar)
@@ -60,6 +62,13 @@ struct RootView: View {
             await model.battery.requestNotificationsIfNeeded()
             model.refreshReminders()
         }
+        .onChange(of: model.battery.openMorning, initial: true) { _, _ in openMorningNotification() }
+        .onChange(of: model.morningScope, initial: true) { _, _ in
+            if morningLanding?.scope != model.morningScope { morningLanding = nil }
+            openMorningNotification()
+            model.refreshMorningHeadsUp()
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { model.refreshMorningHeadsUp() } }
         .onChange(of: model.battery.openBattery, initial: true) { _, open in
             if open { showDevice = true; model.battery.openBattery = false }
         }
@@ -109,6 +118,14 @@ struct RootView: View {
             }
         }
         .onAppear(perform: applyDemoRoute)
+    }
+
+    private func openMorningNotification() {
+        guard let link = model.battery.openMorning, !model.morningScope.isEmpty else { return }
+        model.battery.openMorning = nil
+        guard link.scope == model.morningScope else { return }
+        selection = .today
+        morningLanding = link
     }
 
     private var navigationBar: some View {

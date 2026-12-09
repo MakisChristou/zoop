@@ -4,7 +4,7 @@ import Observation
 /// The brief follows analysis independently of the larger Today-history request.
 /// Pending results are short-lived; hidden/background screens stop polling.
 @MainActor @Observable final class MorningInsightsStore {
-    struct Scope: Equatable {
+    struct Scope: Hashable {
         let device: String
         let day: Date
         let connection: String
