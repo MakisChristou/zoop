@@ -27,6 +27,7 @@ struct WrappedView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
   @State private var year: Int?
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var picked: String?
   @State private var page = 0
@@ -108,7 +109,12 @@ struct WrappedView: View {
     }()
     let last = page == cards.count - 1
     return VStack(spacing: 8) {
-      HStack(spacing: 5) {
+      LazyVGrid(
+        columns: Array(
+          repeating: GridItem(.flexible(), spacing: 5),
+          count: typeSize.isAccessibilitySize ? min(2, cards.count) : cards.count),
+        spacing: 2
+      ) {
         ForEach(cards.indices, id: \.self) { i in
           Button {
             move(to: i)
