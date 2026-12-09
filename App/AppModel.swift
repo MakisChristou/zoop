@@ -314,6 +314,7 @@ final class AppModel {
             try await storage.eraseDevices(receipt.devices)
             for scope in receipt.scopes {
                 morningHeadsUp.erase(scope)
+                UserDefaults.standard.removeObject(forKey: Settings.morningCheckInHiddenDayKey(scope))
                 UserDefaults.standard.removeObject(forKey: "weeklyWeight." + scope)
                 UserDefaults.standard.removeObject(forKey: "stepsReminder." + scope)
             }

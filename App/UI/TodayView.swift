@@ -187,7 +187,9 @@ struct TodayView: View {
             }
             .buttonStyle(.plain).accessibilityIdentifier("openMorningInsights")
             .accessibilityHint("Opens your nightly comparisons")
-            MorningCheckInView(scope: insightScope, today: isViewingToday).id(insightScope)
+            if unusual && isViewingToday {
+                MorningCheckInView(scope: insightScope, placement: .prompt).id(insightScope)
+            }
         }.zoopCard(padding: 14)
     }
 

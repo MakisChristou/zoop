@@ -5,10 +5,12 @@ insights endpoint. On iPhone, the Today card explains unusual overnight readings
 Tapping its heading opens Morning insights.
 A quiet or missing result provides no reassurance about health.
 
-The iPhone Today card accepts a voluntary **Feel fine** or **Feel off** entry,
-including on quiet mornings. The private server journal stores the answer and
-report time for that wake date. You can change today's answer and view previous
-entries by paging back. Account deletion removes the entries.
+Today offers **Feel fine**, **Feel off** and **Skip** only for unusual mornings.
+Saving or skipping hides the prompt for that day. Skipping records no answer.
+In Morning insights you can add or change today’s answer and read past entries.
+The private server journal stores your answer and report time for that wake date.
+You can compare these notes with your readings. Recovery scores and alert thresholds
+use sensor data independently of this journal. Account deletion removes the entries.
 
 Turn on **Morning heads-up** in Profile → Notifications to try a local alert.
 Zoop checks while iOS lets the app run. A notification requires a settled night

@@ -76,6 +76,10 @@ import XCTest
             let match = NSPredicate(format: "value == %@", value)
             expectation(for: match, evaluatedWith: link)
             waitForExpectations(timeout: 20)
+            if state != "unusual" {
+                XCTAssertFalse(app.buttons["morningFeeling-fine"].exists)
+                XCTAssertFalse(app.buttons["skipMorningCheckIn"].exists)
+            }
             shot(app, "Overnight " + state)
             if state == "unusual" {
                 open(app)
@@ -85,27 +89,56 @@ import XCTest
             app.terminate()
         }
     }
-    func testMorningCheckInPersistsAndCanBeChanged() {
-        for state in ["unusual", "average"] {
+    func testMorningCheckInDisappearsAfterEitherAnswer() {
+        for feeling in ["fine", "off"] {
+            let state = "unusual-" + UUID().uuidString
             let app = launch(state: state)
-            let off = app.buttons["morningFeeling-off"]
-            XCTAssertTrue(off.waitForExistence(timeout: 20))
-            off.tap()
-            let selected = NSPredicate(format: "selected == true")
-            expectation(for: selected, evaluatedWith: off)
-            waitForExpectations(timeout: 5)
+            let button = app.buttons["morningFeeling-" + feeling]
+            XCTAssertTrue(button.waitForExistence(timeout: 20))
+            button.tap()
+            XCTAssertTrue(button.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["openMorningInsights"].exists)
             app.terminate()
+
             let restored = launch(state: state)
-            let saved = restored.buttons["morningFeeling-off"]
-            expectation(for: selected, evaluatedWith: saved)
-            waitForExpectations(timeout: 10)
-            restored.buttons["morningFeeling-fine"].tap()
-            expectation(for: selected, evaluatedWith: restored.buttons["morningFeeling-fine"])
-            waitForExpectations(timeout: 5)
-            shot(restored, "Morning check-in " + state)
-            XCTAssertTrue(restored.buttons["morningFeeling-fine"].exists)
+            open(restored)
+            let journal = restored.buttons["morningJournal"]
+            XCTAssertTrue(journal.waitForExistence(timeout: 10))
+            XCTAssertTrue(journal.label.contains("Felt " + feeling))
+            restored.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertFalse(restored.buttons["morningFeeling-" + feeling].exists)
             restored.terminate()
         }
+    }
+
+    func testSkippingLeavesJournalEmptyAfterRelaunch() {
+        let state = "unusual-" + UUID().uuidString
+        let app = launch(state: state)
+        let skip = app.buttons["skipMorningCheckIn"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 20))
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 5))
+        app.terminate()
+
+        let restored = launch(state: state)
+        let outlook = restored.buttons["openMorningInsights"]
+        expectation(for: NSPredicate(format: "value CONTAINS %@", "Three readings"), evaluatedWith: outlook)
+        waitForExpectations(timeout: 20)
+        XCTAssertFalse(restored.buttons["skipMorningCheckIn"].exists)
+        open(restored)
+        let journal = restored.buttons["morningJournal"]
+        XCTAssertTrue(journal.waitForExistence(timeout: 10))
+        XCTAssertTrue(journal.label.contains("Add"))
+    }
+
+    func testFailedSaveKeepsPromptAvailableForRetry() {
+        let app = launch(state: "unusual-retry-" + UUID().uuidString)
+        let button = app.buttons["morningFeeling-off"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20))
+        button.tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t save. Tap your choice to retry."].waitForExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5))
     }
 
     func testCompactCardStates() {

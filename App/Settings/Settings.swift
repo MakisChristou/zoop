@@ -50,6 +50,7 @@ enum Settings {
     static func hash(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+    static func morningCheckInHiddenDayKey(_ scope: String) -> String { "morningCheckIn.hiddenDay." + scope }
     static func healthScope(device: String, credential: ServerCredential? = Settings.credential) -> String {
         guard let credential else { return "" }
         guard let account = credential.accountID else { return hash(credential.server + "|" + credential.token + "|" + device) }

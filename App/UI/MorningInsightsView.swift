@@ -97,6 +97,7 @@ struct MorningInsightsView: View {
                     }
                 }
             }
+            MorningCheckInView(scope: scope, placement: .journal).id(scope)
         }.zoopCard()
     }
     private var summaryDate: some View {

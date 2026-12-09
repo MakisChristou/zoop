@@ -19,6 +19,7 @@ device=${ZOOP_SIMULATOR_ID:-$(xcrun simctl list devices available -j | python3 -
 xcodebuild -scheme Zoop -destination "platform=iOS Simulator,id=$device" \
   ${ZOOP_DERIVED_DATA:+-derivedDataPath "$ZOOP_DERIVED_DATA"} \
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -parallel-testing-enabled NO \
+  -only-testing:ZoopUITests/MorningInsightsTests/testMorningCheckInDisappearsAfterEitherAnswer \
   -only-testing:ZoopUITests/LoadingFeedbackTests \
   -only-testing:ZoopUITests/ActivityTimelineTests \
   -only-testing:ZoopUITests/SignInTests \

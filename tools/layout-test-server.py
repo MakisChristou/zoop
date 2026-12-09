@@ -24,6 +24,7 @@ nights, days, sessions, weights = [], [], [], []
 recovery_history_reads = {}
 sleep_goals = {}
 morning_check_ins = {}
+morning_write_failures = set()
 for i in range(120):
     day = today - timedelta(days=i)
     end = day + timedelta(hours=8)
@@ -269,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
             if device.startswith('MORNING-CARD-'):
                 state = device.removeprefix('MORNING-CARD-')
                 body = insight(parts[-2], state != 'learning')
-                if state == 'unusual':
+                if state == 'unusual' or state.startswith('unusual-'):
                     state = 'low'
                     body.update(unusual_overnight=True, timezone=query['tz'][0], recovery=recovery(score=29, count=24))
                     body['outlook']['baseline_count'] = 24
@@ -338,7 +339,11 @@ class Handler(BaseHTTPRequestHandler):
         row = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
         if self.path.endswith('/morning-check-in'):
             parts = self.path.strip('/').split('/')
-            morning_check_ins[(parts[2], parts[-2])] = row['feeling']
+            key = (parts[2], parts[-2])
+            if parts[2].startswith('MORNING-CARD-unusual-retry-') and key not in morning_write_failures:
+                morning_write_failures.add(key)
+                return self.send(dict(error='Synthetic write failure'), 503)
+            morning_check_ins[key] = row['feeling']
             return self.send(dict(feeling=row['feeling']))
         if self.path.endswith('/sleep-goal'):
             device = self.path.strip('/').split('/')[2]
