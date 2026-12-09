@@ -7,6 +7,7 @@ use axum::{
     http::{Request, StatusCode},
 };
 use base64::Engine;
+use chrono::Datelike;
 use serde_json::{Value, json};
 use support::Db;
 use tower::ServiceExt;
@@ -101,6 +102,134 @@ async fn login(app: &Router, email: &str) -> String {
     let raw = cookie.unwrap();
     assert!(raw.contains("HttpOnly") && raw.contains("Secure") && raw.contains("SameSite=Strict"));
     raw.split(';').next().unwrap().to_owned()
+}
+
+#[tokio::test]
+#[ignore = "requires development Postgres"]
+async fn wrapped_counts_completed_local_days_and_is_private() {
+    let (db, app, owner, member) = setup().await;
+    db.raw(70).await;
+    db.sql(r#"
+        INSERT INTO samples(device_id, ts, steps, band_state, raw_frame_id)
+        SELECT 'TEST-RELIABILITY', '2024-01-01T22:30Z'::timestamptz + n * interval '1 day',
+               999, 1, (SELECT id FROM raw_frames WHERE client_seq=70)
+        FROM generate_series(0,1) n;
+        INSERT INTO day_summary_cache(device_id,tz,day,start_ts,end_ts,dirty,samples,steps_walking)
+        SELECT 'TEST-RELIABILITY','Asia/Nicosia',d,d::timestamp AT TIME ZONE 'Asia/Nicosia',
+               (d+1)::timestamp AT TIME ZONE 'Asia/Nicosia',false,2,127
+        FROM (VALUES ('2024-01-02'::date),('2024-01-03'::date)) v(d)
+        ON CONFLICT(device_id,tz,day) DO UPDATE SET dirty=false,samples=2,steps_walking=127;
+        INSERT INTO sleep_sessions(device_id,start_ts,end_ts,kind,detected_kind,timezone,fixed,metrics,metrics_pending)
+        SELECT 'TEST-RELIABILITY', '2024-01-01T23:00Z'::timestamptz+n*interval '1 day',
+               '2024-01-02T07:00Z'::timestamptz+n*interval '1 day',
+               'main','main','Asia/Nicosia',true,jsonb_build_object('sleep',jsonb_build_object(
+               'window',jsonb_build_object('asleep_s',25200,'coverage_s',CASE WHEN n=4 THEN 25200 ELSE 28800 END))),n=3
+        FROM generate_series(0,4) n;
+        INSERT INTO workout_sessions(device_id,start_ts,end_ts,kind,detected_kind,timezone)
+        VALUES ('TEST-RELIABILITY','2024-01-31T23:00Z','2024-02-01T00:00Z','walk','walk','Asia/Nicosia'),
+               ('OTHER','2024-03-01T09:00Z','2024-03-01T10:00Z','walk','walk','Asia/Nicosia');
+    "#).await;
+    let base = format!("/v1/devices/{}/wrapped", support::DEVICE);
+    let path = format!("{base}/2024?tz=Asia/Nicosia");
+    let (status, recap, _) = req(
+        &app,
+        "GET",
+        &path,
+        None,
+        Some("owner-phone-token"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{recap}");
+    assert_eq!(recap["through"], "2024-12-31");
+    assert_eq!(recap["calendar"].as_array().unwrap().len(), 366);
+    assert_eq!(recap["recorded_days"], 4);
+    assert_eq!(recap["step_record"]["steps"], 127);
+    assert_eq!(recap["step_record"]["date"], "2024-01-02");
+    assert_eq!(recap["step_record"]["days"], 2);
+    assert!(recap["step_record"]["series"][0].is_null());
+    assert_eq!(recap["sleep"], json!({"mean_seconds":25200,"nights":3}));
+    assert_eq!(
+        recap["training"],
+        json!({"workouts":1,"days":1,"monthly":[0,1,0,0,0,0,0,0,0,0,0,0]})
+    );
+    assert_eq!(
+        req(&app, "GET", &path, Some(&member), None, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        req(&app, "GET", &path, None, None, Value::Null).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    for query in ["9999", "2024?tz=Missing/Zone"] {
+        assert_eq!(
+            req(
+                &app,
+                "GET",
+                &format!("{base}/{query}"),
+                Some(&owner),
+                None,
+                Value::Null
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let (status, empty, _) = req(
+        &app,
+        "GET",
+        &format!("{base}/2023"),
+        Some(&owner),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(empty["recorded_days"], 0);
+    for key in ["step_record", "sleep", "training"] {
+        assert!(empty[key].is_null());
+    }
+    db.sql(r#"
+        INSERT INTO samples(device_id,ts,steps,activity,band_state,raw_frame_id)
+        SELECT 'TEST-RELIABILITY', '2023-02-01T10:00Z'::timestamptz+n*interval '1 second',
+               20+n,1,1,(SELECT id FROM raw_frames WHERE client_seq=70)
+        FROM generate_series(0,5) n;
+        INSERT INTO sleep_sessions(device_id,start_ts,end_ts,kind,detected_kind,timezone,fixed,metrics)
+        VALUES ('TEST-RELIABILITY','2023-02-01T00:00Z','2023-02-01T07:00Z','main','main','UTC',true,
+                '{"sleep":{"window":{"asleep_s":24000,"coverage_s":25200}}}');
+    "#).await;
+    let (status, sparse, _) = req(
+        &app,
+        "GET",
+        &format!("{base}/2023?tz=UTC"),
+        Some(&owner),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sparse["recorded_days"], 1);
+    for key in ["step_record", "sleep", "training"] {
+        assert!(sparse[key].is_null());
+    }
+    let today = db.store.local_today("UTC").await.unwrap();
+    let (status, current, _) = req(
+        &app,
+        "GET",
+        &format!("{base}/{}?tz=UTC", today.year()),
+        Some(&owner),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        current["calendar"].as_array().unwrap().len(),
+        today.ordinal0() as usize
+    );
 }
 #[tokio::test]
 #[ignore = "requires development Postgres"]

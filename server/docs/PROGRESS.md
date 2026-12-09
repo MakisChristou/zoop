@@ -38,3 +38,13 @@ and About. Existing tabs and chart interactions are unchanged.
 Validation: `just ci`; `ZOOP_TEST_DATABASE_URL=... just test-progress-db` uses
 isolated development schemas. Contracts cover auth, invalid zones, unknown straps,
 effective corrections, removed sessions, missing data and DST day length.
+
+## Zoop Wrapped
+
+The private iPhone recap in Trends uses `GET /v1/devices/{device}/wrapped/{year}?tz=Europe/London`.
+The current year includes completed local dates through yesterday. Earlier years use the full calendar year.
+The cover counts distinct dates with sensor samples, a usable main sleep, or a finished workout.
+
+The step card needs two measured days and a positive peak. It uses walking-filtered counts, keeps gaps, and gives a tie to the earliest date.
+The sleep card averages at least three completed main sleeps, dated by wake time, with at most two minutes of missing recording per night.
+Training counts active, processed workouts by local start date. Sharing exports the selected card as an image on the iPhone.

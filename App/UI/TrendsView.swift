@@ -16,11 +16,20 @@ struct TrendsView: View {
     @State private var detailDay: Date?
     @State private var detailNight: ZoopAPI.Night?
     @State private var showNight = false
+    @State private var showWrapped = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Button { showWrapped = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "calendar").foregroundStyle(ZoopStyle.steps)
+                            Text("Zoop Wrapped").font(ZoopStyle.sectionTitle)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
+                        }.zoopCard()
+                    }.buttonStyle(.plain).accessibilityIdentifier("openWrapped")
                     chips
                     if metric == nil {
                         RecoveryHistoryView(refreshID: recoveryRefresh)
@@ -56,6 +65,7 @@ struct TrendsView: View {
                 if let detailNight { TrendSleepDetailView(summary: detailNight) }
             }
             .navigationDestination(for: ZoopAPI.Workout.self) { WorkoutDetailView(workout: $0) }
+            .fullScreenCover(isPresented: $showWrapped) { WrappedView() }
             .sheet(item: $heatmapNight) { night in
                 SleepHeatmapDetail(night: night) {
                     heatmapNight = nil; detailNight = night; showNight = true

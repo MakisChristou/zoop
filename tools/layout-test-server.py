@@ -8,6 +8,7 @@ import os
 import copy
 import threading
 import math
+import random
 import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,31 @@ today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microseco
 
 def stamp(value):
     return value.isoformat().replace('+00:00', 'Z')
+
+
+def wrapped_fixture(year):
+    start = today.replace(year=year, month=1, day=1)
+    end = min(start.replace(year=year + 1), today)
+    length = max(0, (end - start).days)
+    series = [None] * length
+    result = dict(year=year, through=(end - timedelta(days=1)).date().isoformat() if length else None,
+                  recorded_days=0, calendar=[False] * length, step_record=None, sleep=None, training=None)
+    if year != today.year - 1:
+        return result
+    random_days = random.Random(year)
+    for i in range(length):
+        if random_days.random() < 0.62:
+            series[i] = random_days.randint(2200, 13000)
+    peak = 152
+    series[peak] = 18642
+    result['calendar'] = [value is not None for value in series]
+    result['recorded_days'] = sum(result['calendar'])
+    result['step_record'] = dict(days=result['recorded_days'], series=series, steps=series[peak],
+                                 date=(start + timedelta(days=peak)).date().isoformat())
+    result['sleep'] = dict(nights=124, mean_seconds=26160)
+    monthly = [2, 4, 3, 6, 8, 3, 4, 7, 5, 6, 5, 2]
+    result['training'] = dict(workouts=sum(monthly), days=50, monthly=monthly)
+    return result
 
 
 nights, days, sessions, weights = [], [], [], []
@@ -166,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
         device, route = parts[2], '/'.join(parts[3:])
         query = parse_qs(url.query)
         limit = int(query.get('limit', ['120'])[0])
+        if device == 'WRAPPED-TEST' and route.startswith('wrapped/'):
+            return self.send(wrapped_fixture(int(parts[-1])))
         if device.startswith('RINGS-HELD-') and (route in ('sleeps', 'days', 'weight-goal') or route.endswith('/insights') or route.endswith('/steps')):
             self.held_response = held_devices.setdefault(device, threading.Event())
         if device.startswith('RINGS-SLOW-') and (route in ('sleeps', 'days', 'weight-goal') or route.endswith('/insights') or route.endswith('/steps')):

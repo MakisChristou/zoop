@@ -21,6 +21,7 @@ xcodebuild -scheme Zoop -destination "platform=iOS Simulator,id=$device" \
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= -parallel-testing-enabled NO \
   -only-testing:ZoopUITests/MorningInsightsTests/testMorningCheckInDisappearsAfterEitherAnswer \
   -only-testing:ZoopUITests/LoadingFeedbackTests \
+  -only-testing:ZoopUITests/WrappedTests \
   -only-testing:ZoopUITests/ActivityTimelineTests \
   -only-testing:ZoopUITests/SignInTests \
   -only-testing:ZoopUITests/SetupUITests \

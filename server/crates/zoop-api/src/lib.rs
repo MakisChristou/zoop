@@ -26,6 +26,7 @@ mod state;
 mod steps;
 mod weight_goal;
 mod workouts;
+mod wrapped;
 
 pub use state::AppState;
 
@@ -72,6 +73,7 @@ pub fn build_router(state: AppState) -> Router {
             get(weight_goal::detail),
         )
         .route("/v1/devices/{deviceId}/progress", get(progress::progress))
+        .route("/v1/devices/{deviceId}/wrapped/{year}", get(wrapped::get))
         .route(
             "/v1/devices/{deviceId}/recovery",
             get(insights::recovery_history),
