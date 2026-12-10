@@ -157,6 +157,7 @@ export function WrappedCard({
   feedback: string;
 }) {
   const extra = (story.heading.length - 1) * 36;
+  const cover = story.id === "cover";
   const label = [
     story.heading.join(" "),
     story.value,
@@ -214,10 +215,10 @@ export function WrappedCard({
         >
           {story.value}
         </text>
-        <text y={195 + extra} fontSize="20">
+        <text y={(cover ? 325 : 195) + extra} fontSize="20">
           {story.detail}
         </text>
-        <g transform={`translate(0 ${225 + extra})`}>
+        <g transform={`translate(0 ${(cover ? 178 : 225) + extra})`}>
           <g className={`wrapped-art wrapped-art-${story.graphic.kind}`}>
             <Graphic graphic={story.graphic} color={story.color} year={year} />
           </g>

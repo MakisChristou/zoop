@@ -149,8 +149,8 @@ export function stories(recap: WrappedRecap): Story[] {
   if (sleep)
     cards.push({
       id: "sleep",
-      heading: ["Your sleep rhythm"],
-      value: duration(sleep.mean_seconds),
+      heading: ["Your sleep", "rhythm"],
+      value: `${Math.floor(Math.round(sleep.mean_seconds / 60) / 60)}h ${Math.round(sleep.mean_seconds / 60) % 60}m`,
       detail: "per recorded night",
       footnote: `${number(sleep.nights)} nights · ${year}`,
       color: "#8194dc",
@@ -168,7 +168,7 @@ export function stories(recap: WrappedRecap): Story[] {
   if (streak)
     cards.push({
       id: "streak",
-      heading: ["Your green streak"],
+      heading: ["Your green", "streak"],
       value: days(streak.days),
       detail:
         streak.start === streak.end
