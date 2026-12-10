@@ -20,7 +20,7 @@ mod day_store;
 mod progress_store;
 mod wrapped;
 pub use progress_store::ProgressDay;
-pub use wrapped::WrappedDay;
+pub use wrapped::{WrappedDay, WrappedWorkout};
 mod decode_store;
 mod error;
 mod frame_store;

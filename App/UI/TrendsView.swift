@@ -22,14 +22,6 @@ struct TrendsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Button { showWrapped = true } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "calendar").foregroundStyle(ZoopStyle.steps)
-                            Text("Zoop Wrapped").font(ZoopStyle.sectionTitle)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
-                        }.zoopCard()
-                    }.buttonStyle(.plain).accessibilityIdentifier("openWrapped")
                     chips
                     if metric == nil {
                         RecoveryHistoryView(refreshID: recoveryRefresh)
@@ -56,7 +48,7 @@ struct TrendsView: View {
                 .padding(.bottom, 24)
             }
             .navigationTitle("Trends")
-            .mainScreenChrome("Trends")
+            .mainScreenChrome("Trends", openWrapped: { showWrapped = true })
             .zoopLoading(history.loading, label: "Loading trends")
             .navigationDestination(item: $detailDay) { day in
                 DayStepsView(day: day, summary: days.first { DayKey.date($0.day) == day }, summariesLoaded: true)

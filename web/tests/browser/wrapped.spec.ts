@@ -17,6 +17,11 @@ const sample: WrappedRecap = {
   sleep: { mean_seconds: 26160, nights: 4 },
   training: { workouts: 3, days: 2, monthly: [3] },
 };
+async function useDownload(page: Page) {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "canShare", { value: () => false }),
+  );
+}
 async function fixture(page: Page, shouldFail = () => false, recap = sample) {
   const reads: string[] = [];
   await page.route("**/v1/**", async (route) => {
@@ -69,6 +74,7 @@ async function fixture(page: Page, shouldFail = () => false, recap = sample) {
 test("private recap opens on demand, exports one PNG and returns focus", async ({
   page,
 }) => {
+  await useDownload(page);
   const reads = await fixture(page);
   expect(reads).toEqual([]);
   const launch = page.getByRole("button", { name: "Zoop Wrapped" });
@@ -270,4 +276,90 @@ test("tied records skip the quiz and reduced motion shows the complete poster", 
       .locator(".wrapped-value")
       .evaluate((node) => getComputedStyle(node).animationName),
   ).toBe("none");
+});
+
+test("the compact Trends action opens all six chapters with the API's readings", async ({
+  page,
+}) => {
+  await useDownload(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fixture(page, () => false, {
+    ...sample,
+    green_streak: {
+      start: "2025-01-03",
+      end: "2025-01-05",
+      days: 3,
+      calendar: ["low", null, "high", "high", "high"],
+    },
+    biggest_day: {
+      date: "2025-01-04",
+      load: 16.8,
+      next_recovery: 79,
+      sessions: [
+        { kind: "resistance", seconds: 3000 },
+        { kind: "walk", seconds: 1620 },
+      ],
+    },
+    sleep: {
+      mean_seconds: 26160,
+      nights: 8,
+      bedtimes: { weeknight_minute: 1390, weekend_minute: 27 },
+    },
+    training: {
+      workouts: 3,
+      days: 2,
+      monthly: [3],
+      busiest_month: 1,
+      top_sports: [
+        { kind: "resistance", seconds: 5400 },
+        { kind: "walk", seconds: 1620 },
+      ],
+    },
+  });
+  const launch = page.getByRole("button", { name: "Zoop Wrapped" });
+  for (const width of [320, 390, 768, 1280, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = (await launch.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeLessThan(110);
+    expect(box.y + box.height).toBeLessThanOrEqual(
+      (await page.locator(".period-row").boundingBox())!.y,
+    );
+    if (width === 390 || width === 1280)
+      await page.screenshot({
+        path: test.info().outputPath(`trends-${width}.png`),
+      });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await launch.click();
+  const dialog = page.getByRole("dialog");
+  const chapters = dialog.getByRole("navigation", { name: "Wrapped chapters" });
+  await expect(chapters.getByRole("button")).toHaveText([
+    "Year",
+    "Steps",
+    "Sleep",
+    "Streak",
+    "Load",
+    "Training",
+  ]);
+  for (const [chapter, readings, id] of [
+    ["Streak", /3 days.*Jan 3.*Jan 5/, "streak"],
+    ["Load", /16.8.*Strength training 50m.*Walk 27m.*79%/, "load"],
+    [
+      "Training",
+      /Strength training 1h 30m.*Walk 27m.*Most workouts · January/,
+      "training",
+    ],
+    ["Sleep", /23:10.*00:27/, "sleep"],
+  ] as const) {
+    await chapters.getByRole("button", { name: chapter, exact: true }).click();
+    await expect(dialog.getByRole("img", { name: readings })).toBeVisible();
+    await expect(
+      dialog.getByRole("link", { name: "Download card" }),
+    ).toHaveAttribute("download", `zoop-wrapped-2025-${id}.png`);
+    await expect(
+      dialog.getByRole("link", { name: "Download card" }),
+    ).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: test.info().outputPath(`six-${id}.png`) });
+  }
 });

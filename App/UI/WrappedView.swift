@@ -8,6 +8,8 @@ struct AnnualRecap: Decodable {
   let recordedDays: Int
   let calendar: [Bool]
   let stepRecord: Steps?
+  let greenStreak: Streak?
+  let biggestDay: Peak?
   let sleep: Sleep?
   let training: Training?
 
@@ -16,10 +18,31 @@ struct AnnualRecap: Decodable {
     let steps, days: Int
     let series: [Int?]
   }
-  struct Sleep: Decodable { let meanSeconds, nights: Int }
+  struct Streak: Decodable {
+    let start, end: String
+    let days: Int
+    let calendar: [String?]
+  }
+  struct Peak: Decodable {
+    let date: String
+    let load: Double
+    let sessions: [Session]
+    let nextRecovery: Int?
+  }
+  struct Session: Decodable {
+    let kind: String
+    let seconds: Int
+  }
+  struct Bedtimes: Decodable { let weeknightMinute, weekendMinute: Int }
+  struct Sleep: Decodable {
+    let meanSeconds, nights: Int
+    let bedtimes: Bedtimes?
+  }
   struct Training: Decodable {
     let workouts, days: Int
     let monthly: [Int]
+    let topSports: [Session]?
+    let busiestMonth: Int?
   }
 }
 
@@ -112,7 +135,8 @@ struct WrappedView: View {
       LazyVGrid(
         columns: Array(
           repeating: GridItem(.flexible(), spacing: 5),
-          count: typeSize.isAccessibilitySize ? min(2, cards.count) : cards.count),
+          count: typeSize.isAccessibilitySize
+            ? min(2, cards.count) : (cards.count > 4 ? 3 : cards.count)),
         spacing: 2
       ) {
         ForEach(cards.indices, id: \.self) { i in
@@ -255,7 +279,7 @@ struct WrappedView: View {
 
   private func share(_ story: WrappedStory, year: Int) {
     let content = WrappedCard(story: story, year: year)
-      .frame(width: 360, height: 520).background(story.ink)
+      .frame(width: 360, height: 460).background(story.ink)
       .environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .medium)
     let renderer = ImageRenderer(content: content)
     renderer.scale = 3

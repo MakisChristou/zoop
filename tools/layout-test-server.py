@@ -40,9 +40,17 @@ def wrapped_fixture(year):
     result['recorded_days'] = sum(result['calendar'])
     result['step_record'] = dict(days=result['recorded_days'], series=series, steps=series[peak],
                                  date=(start + timedelta(days=peak)).date().isoformat())
-    result['sleep'] = dict(nights=124, mean_seconds=26160)
+    bands = [None if not present else random_days.choice(["low", "moderate"]) for present in result["calendar"]]
+    streak_start = 100
+    bands[streak_start:streak_start+4] = ["high"] * 4
+    result["green_streak"] = dict(start=(start+timedelta(days=streak_start)).date().isoformat(),
+                                  end=(start+timedelta(days=streak_start+3)).date().isoformat(), days=4, calendar=bands)
+    result["biggest_day"] = dict(date=result["step_record"]["date"], load=16.8, next_recovery=79,
+                                 sessions=[dict(kind="resistance",seconds=3000),dict(kind="walk",seconds=1620)])
+    result['sleep'] = dict(nights=124, mean_seconds=26160, bedtimes=dict(weeknight_minute=1390, weekend_minute=27))
     monthly = [2, 4, 3, 6, 8, 3, 4, 7, 5, 6, 5, 2]
-    result['training'] = dict(workouts=sum(monthly), days=50, monthly=monthly)
+    result['training'] = dict(workouts=sum(monthly), days=50, monthly=monthly, busiest_month=5,
+                              top_sports=[dict(kind="resistance",seconds=64800),dict(kind="walk",seconds=50400)])
     return result
 
 

@@ -30,10 +30,14 @@ export function WrappedEntry({ device }: { device: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="wrapped-entry" onClick={() => setOpen(true)}>
-        <CalendarDays size={18} />
-        <span>Zoop Wrapped</span>
-        <ChevronRight size={16} />
+      <button
+        className="wrapped-entry"
+        aria-label="Zoop Wrapped"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <CalendarDays size={15} aria-hidden="true" />
+        <span>Wrapped</span>
       </button>
       {open && <WrappedDialog device={device} close={() => setOpen(false)} />}
     </>

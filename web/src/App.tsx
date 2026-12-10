@@ -636,7 +636,14 @@ function Dashboard({
   return (
     <>
       <div className="page-head">
-        <h1>{page}</h1>
+        {page === "Trends" ? (
+          <div className="page-title-actions">
+            <h1>{page}</h1>
+            <WrappedEntry key={device} device={device} />
+          </div>
+        ) : (
+          <h1>{page}</h1>
+        )}
         <div className="page-controls">
           {picker}
           {page === "Today" && (
@@ -1078,7 +1085,6 @@ function DataView({
   if (page === "Trends")
     return (
       <div className="grid">
-        <WrappedEntry key={device} device={device} />
         <Panel title="Time asleep">
           {error("sleeps")}
           {sleepChart}

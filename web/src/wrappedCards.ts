@@ -1,5 +1,10 @@
 import { addDays, dateLabel, duration, number } from "./calendar";
 
+interface Workout {
+  kind: string;
+  seconds: number;
+}
+export type RecoveryBand = "high" | "moderate" | "low";
 export interface WrappedRecap {
   year: number;
   current_year: number;
@@ -12,8 +17,30 @@ export interface WrappedRecap {
     days: number;
     series: (number | null)[];
   } | null;
-  sleep: { mean_seconds: number; nights: number } | null;
-  training: { workouts: number; days: number; monthly: number[] } | null;
+  green_streak?: {
+    start: string;
+    end: string;
+    days: number;
+    calendar: (RecoveryBand | null)[];
+  } | null;
+  biggest_day?: {
+    date: string;
+    load: number;
+    sessions: Workout[];
+    next_recovery: number | null;
+  } | null;
+  sleep: {
+    mean_seconds: number;
+    nights: number;
+    bedtimes?: { weeknight_minute: number; weekend_minute: number } | null;
+  } | null;
+  training: {
+    workouts: number;
+    days: number;
+    monthly: number[];
+    top_sports?: Workout[];
+    busiest_month?: number;
+  } | null;
 }
 
 type Graphic =
@@ -24,10 +51,12 @@ type Graphic =
       peak?: number;
       dayOffset?: number;
     }
+  | { kind: "bands"; slots: (RecoveryBand | null)[] }
+  | { kind: "readouts"; rows: [string, string][] }
   | { kind: "moon" };
 
 export interface Story {
-  id: "cover" | "steps" | "sleep" | "training";
+  id: "cover" | "steps" | "sleep" | "training" | "streak" | "load";
   heading: string[];
   value: string;
   detail: string;
@@ -41,6 +70,8 @@ export const chapters = {
   steps: "Steps",
   sleep: "Sleep",
   training: "Training",
+  streak: "Streak",
+  load: "Load",
 } as const;
 
 export function recordDates(
@@ -63,6 +94,23 @@ export function recordDates(
 }
 
 const days = (n: number) => `${number(n)} ${n === 1 ? "day" : "days"}`;
+
+function clock(minute: number) {
+  return [Math.floor(minute / 60), minute % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+function workoutRows(sessions: Workout[]): [string, string][] {
+  return sessions.map((s) => [
+    s.kind === "resistance"
+      ? "Strength training"
+      : s.kind === "walk"
+        ? "Walk"
+        : "Activity",
+    duration(s.seconds),
+  ]);
+}
 
 export function stories(recap: WrappedRecap): Story[] {
   if (!recap.recorded_days) return [];
@@ -106,17 +154,62 @@ export function stories(recap: WrappedRecap): Story[] {
       detail: "per recorded night",
       footnote: `${number(sleep.nights)} nights · ${year}`,
       color: "#8194dc",
-      graphic: { kind: "moon" },
+      graphic: sleep.bedtimes
+        ? {
+            kind: "readouts",
+            rows: [
+              ["Sun–Thu bedtime", clock(sleep.bedtimes.weeknight_minute)],
+              ["Fri–Sat bedtime", clock(sleep.bedtimes.weekend_minute)],
+            ],
+          }
+        : { kind: "moon" },
     });
+  const streak = recap.green_streak;
+  if (streak)
+    cards.push({
+      id: "streak",
+      heading: ["Your green streak"],
+      value: days(streak.days),
+      detail:
+        streak.start === streak.end
+          ? dateLabel(streak.start)
+          : `${dateLabel(streak.start)} – ${dateLabel(streak.end)}`,
+      footnote: `Longest run of green mornings · ${year}`,
+      color: "#47cf79",
+      graphic: { kind: "bands", slots: streak.calendar },
+    });
+  const peak = recap.biggest_day;
+  if (peak) {
+    const rows = workoutRows(peak.sessions.slice(0, 2));
+    if (peak.sessions.length > 2)
+      rows.push(["More workouts", number(peak.sessions.length - 2)]);
+    if (!rows.length) rows.push(["Recorded workouts", "0"]);
+    cards.push({
+      id: "load",
+      heading: ["Your biggest day"],
+      value: number(peak.load, 1),
+      detail: `Daily load on ${dateLabel(peak.date)}`,
+      footnote:
+        peak.next_recovery == null
+          ? String(year)
+          : `Next morning’s recovery · ${peak.next_recovery}%`,
+      color: "#479eea",
+      graphic: { kind: "readouts", rows },
+    });
+  }
   if (training)
     cards.push({
       id: "training",
       heading: ["You made time", "to train."],
       value: number(training.workouts),
       detail: `${training.workouts === 1 ? "workout" : "workouts"} across ${days(training.days)}`,
-      footnote: `Workouts by month · ${year}`,
+      footnote: training.busiest_month
+        ? `Most workouts · ${dateLabel(`${year}-${String(training.busiest_month).padStart(2, "0")}-01`, { month: "long" })}`
+        : `Workouts by month · ${year}`,
       color: "#47cf79",
-      graphic: { kind: "bars", values: training.monthly },
+      graphic: training.top_sports?.length
+        ? { kind: "readouts", rows: workoutRows(training.top_sports) }
+        : { kind: "bars", values: training.monthly },
     });
   return cards;
 }

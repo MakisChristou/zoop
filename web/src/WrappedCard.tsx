@@ -1,13 +1,37 @@
 import type { Ref } from "react";
 import { addDays } from "./calendar";
-import type { Story } from "./wrappedCards";
+import type { RecoveryBand, Story } from "./wrappedCards";
+
+const bandColors: Record<RecoveryBand, string> = {
+  high: "#47cf79",
+  moderate: "#ffca49",
+  low: "#ff5d65",
+};
 
 function Graphic({
   graphic,
   color,
   year,
 }: Pick<Story, "graphic" | "color"> & { year: number }) {
-  if (graphic.kind === "calendar") {
+  if (graphic.kind === "readouts")
+    return graphic.rows.map(([label, value], i) => (
+      <g key={i} transform={`translate(0 ${i * 32})`}>
+        <text y="20" fontSize="16" fill="#b3b3b3">
+          {label}
+        </text>
+        <text
+          x="312"
+          y="20"
+          textAnchor="end"
+          fontSize="17"
+          fontWeight="600"
+          fill="#fafafa"
+        >
+          {value}
+        </text>
+      </g>
+    ));
+  if (graphic.kind === "calendar" || graphic.kind === "bands") {
     const offset = (new Date(Date.UTC(year, 0, 1)).getUTCDay() + 6) % 7;
     const pitch = Math.min(
       12,
@@ -21,7 +45,13 @@ function Graphic({
         width={pitch * 0.8}
         height={pitch * 0.8}
         rx={pitch * 0.13}
-        fill={present ? color : "#242424"}
+        fill={
+          typeof present === "string"
+            ? bandColors[present]
+            : present
+              ? color
+              : "#242424"
+        }
       />
     ));
   }
@@ -75,6 +105,8 @@ export function WrappedGrooves({
   const shape = {
     cover:
       "M -128 0 C -128 -77 -77 -106 0 -106 C 77 -106 128 -77 128 0 C 128 77 77 106 0 106 C -77 106 -128 77 -128 0 Z",
+    streak: "M -122 -26 C -62 80 38 110 122 -16",
+    load: "M -150 94 L -56 0 L -24 32 L 94 -86 L 150 -30",
     steps: "M -150 94 L -56 0 L -24 32 L 94 -86 L 150 -30",
     sleep: "M -122 -26 C -62 80 38 110 122 -16",
     training:
@@ -106,6 +138,8 @@ export function WrappedGrooves({
 // Keep the preview and the exported image on the same drawing, with no external assets.
 const posterInk = {
   cover: "#101922",
+  streak: "#102019",
+  load: "#101c25",
   steps: "#101c25",
   sleep: "#1a1826",
   training: "#102019",
@@ -127,6 +161,9 @@ export function WrappedCard({
     story.heading.join(" "),
     story.value,
     story.detail,
+    ...(story.graphic.kind === "readouts"
+      ? story.graphic.rows.map((r) => r.join(" "))
+      : []),
     story.footnote,
   ].join(". ");
   return (
@@ -227,13 +264,17 @@ export function WrappedReadings({
   year: number;
 }) {
   const { graphic } = story;
-  if (graphic.kind === "moon") return null;
+  if (graphic.kind === "moon" || graphic.kind === "readouts") return null;
   const start = `${year}-01-01`;
   const rows =
-    graphic.kind === "calendar"
+    graphic.kind === "calendar" || graphic.kind === "bands"
       ? graphic.slots.map((present, i) => [
           addDays(start, i),
-          present ? "Recorded" : "No recording",
+          typeof present === "string"
+            ? present
+            : present
+              ? "Recorded"
+              : "No reading",
         ])
       : graphic.values.map((n, i) => [
           graphic.dayOffset === undefined
@@ -249,9 +290,11 @@ export function WrappedReadings({
           <th>
             {story.id === "cover"
               ? "Recording"
-              : story.id === "steps"
-                ? "Steps"
-                : "Workouts"}
+              : story.id === "streak"
+                ? "Recovery"
+                : story.id === "steps"
+                  ? "Steps"
+                  : "Workouts"}
           </th>
         </tr>
       </thead>

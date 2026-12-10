@@ -5,6 +5,7 @@ struct MainScreenChrome: ViewModifier {
     let title: String
     var subtitle: String?
     var detail = false
+    var openWrapped: (() -> Void)?
     private struct Request: Identifiable {
         let id = UUID()
         let page: ProfileSheet.Page?
@@ -39,6 +40,9 @@ struct MainScreenChrome: ViewModifier {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.visible, for: .navigationBar)
                 .toolbar {
+                    if openWrapped != nil {
+                        ToolbarItem(placement: .topBarLeading) { wrappedLink }
+                    }
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         ConnectionStatusLabel(compact: true) { request = Request(page: .device) }
                         Button { request = Request(page: nil) } label: {
@@ -54,11 +58,13 @@ struct MainScreenChrome: ViewModifier {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let subtitle { Text(subtitle).font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary) }
-                        Text(title == "Today" ? "zoop" : title).font(ZoopType.font(size: 16, weight: .medium, relativeTo: .title3)).accessibilityAddTraits(.isHeader)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            if let subtitle { Text(subtitle).font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary) }
+                            Text(title == "Today" ? "zoop" : title).font(ZoopType.font(size: 16, weight: .medium, relativeTo: .title3)).accessibilityAddTraits(.isHeader)
+                        }
+                        wrappedLink
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 10) {
                         ConnectionStatusLabel { request = Request(page: .device) }
                         Button { request = Request(page: nil) } label: {
@@ -68,12 +74,22 @@ struct MainScreenChrome: ViewModifier {
                         .accessibilityLabel("Profile and settings")
                         .accessibilityIdentifier("openProfile")
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, ZoopStyle.gutter)
                 .padding(.top, 4).padding(.bottom, 8)
                 .foregroundStyle(ZoopStyle.text)
                 .background(ZoopStyle.background)
             }
+        }
+    }
+
+    @ViewBuilder private var wrappedLink: some View {
+        if let openWrapped {
+            Button(action: openWrapped) {
+                Label("Wrapped", systemImage: "calendar").font(ZoopType.footnote)
+                    .foregroundStyle(ZoopStyle.secondary).frame(minHeight: 44)
+            }.buttonStyle(.plain).accessibilityLabel("Zoop Wrapped").accessibilityIdentifier("openWrapped")
         }
     }
 
@@ -93,7 +109,7 @@ struct MainScreenChrome: ViewModifier {
 }
 
 extension View {
-    func mainScreenChrome(_ title: String, subtitle: String? = nil, detail: Bool = false) -> some View {
-        modifier(MainScreenChrome(title: title, subtitle: subtitle, detail: detail))
+    func mainScreenChrome(_ title: String, subtitle: String? = nil, detail: Bool = false, openWrapped: (() -> Void)? = nil) -> some View {
+        modifier(MainScreenChrome(title: title, subtitle: subtitle, detail: detail, openWrapped: openWrapped))
     }
 }

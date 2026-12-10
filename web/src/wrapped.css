@@ -1,21 +1,29 @@
+.page-title-actions,
 .wrapped-entry {
-  grid-column: 1/-1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--panel);
-  font-weight: 500;
-  text-align: start;
 }
-.wrapped-entry svg:first-child {
-  color: var(--blue);
+.page-title-actions {
+  gap: 16px;
 }
-.wrapped-entry svg:last-child {
-  margin-inline-start: auto;
+.wrapped-entry {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 4px;
+  gap: 6px;
+  background: transparent;
+  border: 0;
   color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+.wrapped-entry:hover,
+.wrapped-entry:focus-visible {
+  color: var(--text);
+}
+.wrapped-progress:has(> :nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .wrapped-dialog {
   width: min(420px, calc(100% - 24px));
@@ -69,6 +77,8 @@
   justify-content: space-between;
 }
 .wrapped-progress {
+  order: 0;
+  flex: 0 0 auto;
   margin: 3px 12px 0;
 }
 .wrapped-progress i {
@@ -109,8 +119,17 @@
     padding: max(12px, env(safe-area-inset-top)) 12px
       max(12px, env(safe-area-inset-bottom));
   }
+  .wrapped-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .wrapped-toolbar,
+  .wrapped-progress {
+    flex-shrink: 0;
+  }
   .wrapped-slide {
-    min-height: calc(100% - 96px);
+    flex: 1;
+    min-height: min-content;
     display: grid;
     grid-template-rows: 1fr auto;
     align-items: center;

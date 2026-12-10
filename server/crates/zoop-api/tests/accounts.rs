@@ -125,6 +125,9 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
                'main','main','Asia/Nicosia',true,jsonb_build_object('sleep',jsonb_build_object(
                'window',jsonb_build_object('asleep_s',25200,'coverage_s',CASE WHEN n=4 THEN 25200 ELSE 28800 END))),n=3
         FROM generate_series(0,4) n;
+        INSERT INTO strains(device_id,day,algo_version,load) VALUES
+          ('TEST-RELIABILITY','2024-01-02',1,12.5), ('TEST-RELIABILITY','2024-01-03',1,9),
+          ('TEST-RELIABILITY','2024-01-03',9999,21), ('OTHER','2024-01-03',1,20);
         INSERT INTO workout_sessions(device_id,start_ts,end_ts,kind,detected_kind,timezone)
         VALUES ('TEST-RELIABILITY','2024-01-31T23:00Z','2024-02-01T00:00Z','walk','walk','Asia/Nicosia'),
                ('OTHER','2024-03-01T09:00Z','2024-03-01T10:00Z','walk','walk','Asia/Nicosia');
@@ -144,6 +147,11 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
     assert_eq!(recap["through"], "2024-12-31");
     assert_eq!(recap["calendar"].as_array().unwrap().len(), 366);
     assert_eq!(recap["recorded_days"], 4);
+    assert_eq!(
+        recap["biggest_day"],
+        json!({"date":"2024-01-02","load":12.5,"sessions":[],"next_recovery":null})
+    );
+    assert!(recap["green_streak"].is_null());
     assert_eq!(recap["step_record"]["steps"], 127);
     assert_eq!(recap["step_record"]["date"], "2024-01-02");
     db.sql("INSERT INTO profiles(device_id,tz) VALUES('TEST-RELIABILITY','Asia/Nicosia') ON CONFLICT(device_id) DO UPDATE SET tz=excluded.tz").await;
@@ -175,10 +183,13 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
     assert_eq!(latest["year"], latest["current_year"]);
     assert_eq!(recap["step_record"]["days"], 2);
     assert!(recap["step_record"]["series"][0].is_null());
-    assert_eq!(recap["sleep"], json!({"mean_seconds":25200,"nights":3}));
+    assert_eq!(
+        recap["sleep"],
+        json!({"mean_seconds":25200,"nights":3,"bedtimes":null})
+    );
     assert_eq!(
         recap["training"],
-        json!({"workouts":1,"days":1,"monthly":[0,1,0,0,0,0,0,0,0,0,0,0]})
+        json!({"workouts":1,"days":1,"monthly":[0,1,0,0,0,0,0,0,0,0,0,0],"busiest_month":2,"top_sports":[{"kind":"walk","seconds":3600}]})
     );
     assert_eq!(
         req(&app, "GET", &path, Some(&member), None, Value::Null)
@@ -216,7 +227,13 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(empty["recorded_days"], 0);
-    for key in ["step_record", "sleep", "training"] {
+    for key in [
+        "step_record",
+        "sleep",
+        "training",
+        "green_streak",
+        "biggest_day",
+    ] {
         assert!(empty[key].is_null());
     }
     db.sql(r#"
@@ -239,7 +256,13 @@ async fn wrapped_counts_completed_local_days_and_is_private() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sparse["recorded_days"], 1);
-    for key in ["step_record", "sleep", "training"] {
+    for key in [
+        "step_record",
+        "sleep",
+        "training",
+        "green_streak",
+        "biggest_day",
+    ] {
         assert!(sparse[key].is_null());
     }
     let today = db.store.local_today("UTC").await.unwrap();

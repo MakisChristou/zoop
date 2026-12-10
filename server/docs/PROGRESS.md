@@ -49,3 +49,9 @@ The cover counts distinct dates with sensor samples, a usable main sleep, or a f
 The step card needs two measured days and a positive peak. It uses walking-filtered counts, keeps gaps, and gives a tie to the earliest date.
 The sleep card averages at least three completed main sleeps, dated by wake time, with at most two minutes of missing recording per night.
 Training counts active, processed workouts by local start date. Both apps export just the selected card as an image. Browsers with file sharing open the system share sheet. Other browsers download a PNG.
+
+Sleep rhythm adds median local bedtimes when at least three eligible nights fall in each group. An evening runs from noon to the following noon, keeping after-midnight bedtimes with the preceding evening. Friday and Saturday evenings form the weekend group.
+
+Green streak uses the same scored Recovery history and bands as Trends. Each missing or non-green morning breaks the run. The earliest longest run wins, and a year with no green mornings omits this chapter. Biggest day compares at least two measured daily loads and selects the earliest positive maximum. It shows finished sessions on that date and, when scored, recovery on the very next completed local date, including January 1 after a past year.
+
+Training ranks the top three effective workout types by elapsed session seconds, breaking ties by kind. The busiest month counts workouts and gives ties to the earlier month.
