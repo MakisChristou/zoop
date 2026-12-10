@@ -242,19 +242,21 @@ export async function cardImage(svg: SVGSVGElement): Promise<Blob> {
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing)}`;
   await image.decode();
+  // Encode the bounded poster directly. Chromium can defer HTMLCanvasElement.toBlob
+  // until the main thread is idle, leaving the active chapter without a share action.
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1380;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Image export unavailable");
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob ? resolve(blob) : reject(new Error("Image export unavailable")),
-      "image/png",
-    ),
+  const png = canvas.toDataURL("image/png");
+  const prefix = "data:image/png;base64,";
+  if (!png.startsWith(prefix)) throw new Error("Image export unavailable");
+  const bytes = Uint8Array.from(atob(png.slice(prefix.length)), (c) =>
+    c.charCodeAt(0),
   );
+  return new Blob([bytes], { type: "image/png" });
 }
 
 export function WrappedReadings({
