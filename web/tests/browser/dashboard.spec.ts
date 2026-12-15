@@ -750,3 +750,74 @@ test("steps section counts filtered walking steps and retains the goal", async (
   await expect(steps).toContainText("8,000");
   await page.screenshot({ path: "test-results/steps-filtered-count.png" });
 });
+
+test.describe("Today across profile midnight", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  async function beforeMidnight(page: Page) {
+    await page.clock.install({ time: new Date("2025-01-15T21:59:40Z") });
+    await fixture(page);
+    await page.route("**/v1/devices/*/profile", (route) =>
+      route.fulfill({ json: { tz: "Asia/Nicosia" } }),
+    );
+    let loads = 0;
+    await page.route("**/v1/devices/*/days?*", (route) => {
+      expect(new URL(route.request().url()).searchParams.get("tz")).toBe(
+        "Asia/Nicosia",
+      );
+      loads++;
+      const rows = [
+        { day: "2025-01-14", steps_walking: 321, load: 12 },
+        { day: "2025-01-15", steps_walking: 4321, load: 8 },
+      ];
+      if (loads > 2)
+        rows.push({ day: "2025-01-16", steps_walking: 26, load: 0.3 });
+      return route.fulfill({ json: rows });
+    });
+    await login(page);
+    const steps = page
+      .locator(".today-grid > .panel")
+      .filter({
+        has: page.getByRole("heading", { name: "Steps", exact: true }),
+      })
+      .locator(".panel-value");
+    await expect(steps).toHaveText("4,321");
+    return { steps, loads: () => loads };
+  }
+
+  test("returning to Today follows midnight and picks up delayed first readings", async ({
+    page,
+  }) => {
+    const { steps, loads } = await beforeMidnight(page);
+    await page.getByRole("button", { name: "Previous period" }).click();
+    await expect(steps).toHaveText("321");
+    await page.getByRole("button", { name: "Next period" }).click();
+    await expect(steps).toHaveText("4,321");
+    await page.clock.fastForward(36_000);
+    await expect(page.locator(".today-period .date-control")).toContainText(
+      "16",
+    );
+    await expect(steps).toHaveText("—");
+    await expect.poll(loads).toBe(2);
+    await expect(
+      page.getByRole("button", { name: "Refresh data" }),
+    ).toBeEnabled();
+    await page.clock.fastForward(95_000);
+    await expect.poll(loads).toBe(3);
+    await expect(steps).toHaveText("26");
+  });
+
+  test("a selected past day stays selected after midnight", async ({
+    page,
+  }) => {
+    const { steps, loads } = await beforeMidnight(page);
+    await page.getByRole("button", { name: "Previous period" }).click();
+    await expect(steps).toHaveText("321");
+    await page.clock.fastForward(36_000);
+    await expect.poll(loads).toBe(2);
+    await expect(steps).toHaveText("321");
+    await expect(page.locator(".today-period .date-control")).toContainText(
+      "14",
+    );
+  });
+});

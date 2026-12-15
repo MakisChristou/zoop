@@ -200,6 +200,21 @@ class Handler(BaseHTTPRequestHandler):
         device, route = parts[2], '/'.join(parts[3:])
         query = parse_qs(url.query)
         limit = int(query.get('limit', ['120'])[0])
+        if device == 'TRAVEL-TEST':
+            from zoneinfo import ZoneInfo
+            home = 'Asia/Nicosia'
+            date = datetime.now(ZoneInfo(home)).date()
+            matches = query.get('tz') == [home]
+            if route == 'profile': return self.send(dict(tz=home))
+            if route == 'days':
+                return self.send([dict(day=(date-timedelta(days=i)).isoformat(),
+                                       load=value if matches else None, samples=120)
+                                  for i, value in enumerate([2.5, 9.5])])
+            if route.endswith('/insights'):
+                body = insight(parts[-2], True)
+                body['timezone'] = query['tz'][0]
+                body['recovery'] = recovery(score=71 if parts[-2] == date.isoformat() else 84) if matches else None
+                return self.send(body)
         if device == 'WRAPPED-TEST' and route.startswith('wrapped/'):
             return self.send(wrapped_fixture(today.year if parts[-1] == 'current' else int(parts[-1])))
         if device.startswith('RINGS-HELD-') and (route in ('sleeps', 'days', 'weight-goal') or route.endswith('/insights') or route.endswith('/steps')):

@@ -98,7 +98,14 @@ struct RootView: View {
             if phase == .background { model.ecg.cancel() }
             if phase == .active { model.refreshReminders(); Task { await model.health.refreshReminderCompletion() }; model.health.activate(model.dataDevice); model.health.checkSoon(); model.workouts.checkSoon(force: true); if model.analysisUpdating { model.refreshAnalysis() } }
         }
-        .task(id: model.dataDevice) { model.widgets.refresh(model, force: true) }
+        .task(id: "\(model.morningScope)|\(scenePhase == .active)") {
+            guard scenePhase == .active else { return }
+            let device = model.dataDevice
+            await model.reportingZones.reload(scope: model.morningScope) {
+                try await ZoopAPI.profile(deviceId: device)?.tz
+            }
+        }
+        .task(id: "\(model.morningScope)|\(model.reportingZone.identifier)") { model.widgets.refresh(model, force: true) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { model.widgets.refresh(model, force: true) } }
         .onChange(of: weightUnit) { model.widgets.weight(model) }
         .onOpenURL { url in

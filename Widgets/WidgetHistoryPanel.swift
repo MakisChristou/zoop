@@ -3,7 +3,7 @@ import WidgetKit
 
 struct WidgetHistoryPanel: View {
     let entry: ZoopWidgetEntry
-    private let calendar = Calendar.current
+    private var calendar: Calendar { entry.data.reportingCalendar }
     private let muted = Color(white: 0.63)
     private let loadColors = [0x202c37, 0x25445c, 0x315e85, 0x397caf, 0x418fce, 0x479eea]
 
@@ -26,7 +26,7 @@ struct WidgetHistoryPanel: View {
                 .accessibilityChildren {
                     ForEach(dates, id: \.self) { date in
                         if let load = loads[date] {
-                            Text("\(date.formatted(date: .abbreviated, time: .omitted)), load \(load.formatted())")
+                            Text("\(date.formatted(entry.data.dayStyle)), load \(load.formatted())")
                         }
                     }
                 }

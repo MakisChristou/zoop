@@ -229,12 +229,12 @@ enum ZoopAPI {
     }
 
     /// Minute buckets for one local calendar day.
-    static func minutes(deviceId: String, day: Date) async throws -> [Minute] {
-        try await get("v1/devices/\(deviceId)/days/\(dayString(day))", query: ["tz": TimeZone.current.identifier], maxAge: 10)
+    static func minutes(deviceId: String, day: Date, zone: ReportingZone = .init()) async throws -> [Minute] {
+        try await get("v1/devices/\(deviceId)/days/\(zone.key(day))", query: ["tz": zone.identifier], maxAge: 10)
     }
 
-    static func days(deviceId: String, limit: Int = 14) async throws -> [Day] {
-        try await get("v1/devices/\(deviceId)/days", query: ["limit": String(limit), "tz": TimeZone.current.identifier], maxAge: 10)
+    static func days(deviceId: String, limit: Int = 14, zone: ReportingZone = .init()) async throws -> [Day] {
+        try await get("v1/devices/\(deviceId)/days", query: ["limit": String(limit), "tz": zone.identifier], maxAge: 10)
     }
 
     static func nights(deviceId: String, limit: Int = 14, summary: Bool = false) async throws -> [Night] {
@@ -277,8 +277,8 @@ enum ZoopAPI {
     }
 
     /// Hourly steps and walking bouts for one local day.
-    static func steps(deviceId: String, day: Date) async throws -> StepsDay {
-        try await get("v1/devices/\(deviceId)/days/\(dayString(day))/steps", query: ["tz": TimeZone.current.identifier], maxAge: 10)
+    static func steps(deviceId: String, day: Date, zone: ReportingZone = .init()) async throws -> StepsDay {
+        try await get("v1/devices/\(deviceId)/days/\(zone.key(day))/steps", query: ["tz": zone.identifier], maxAge: 10)
     }
 
     /// The body profile, or nil when none has been entered yet.
@@ -360,5 +360,4 @@ enum ZoopAPI {
         return try PerformanceTrace.measure("API decode") { try APIDateCoding.decoder().decode(T.self, from: data) }
     }
 
-    private static func dayString(_ day: Date) -> String { DayKey.string(day) }
 }

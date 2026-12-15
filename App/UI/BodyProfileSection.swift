@@ -2,8 +2,7 @@ import SwiftUI
 import ZoopHealth
 
 /// Body profile rows for a `List`: sex, birth year, weight, height, and the save
-/// button. Stored on the server with the phone's time zone so calories, zones and
-/// local days line up everywhere.
+/// button. Only a new profile defaults to the phone's current time zone.
 struct BodyProfileSection: View {
     @Environment(AppModel.self) private var model
     @State private var profile = ZoopAPI.Profile.empty
@@ -81,7 +80,7 @@ struct BodyProfileSection: View {
         } header: {
             Text("Body")
         } footer: {
-            Text("Used to estimate calories and heart-rate zones. Time zone: \(TimeZone.current.identifier).")
+            Text("Used to estimate calories and heart-rate zones. Time zone: \(profile.tz).")
         }
         .task(id: "\(model.dataDevice)|\(Settings.connectionID)") { await load() }
         .onChange(of: model.health.lastWeight) { _, _ in Task { await load(preserveEdits: true) } }
@@ -120,7 +119,6 @@ struct BodyProfileSection: View {
             profile.weightKg = Double(weightText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
         }
         profile.heightCm = Double(heightText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
-        profile.tz = TimeZone.current.identifier
         do {
             let serial = model.dataDevice, connection = Settings.connectionID
             let saved = try await ZoopAPI.saveProfile(deviceId: serial, profile)

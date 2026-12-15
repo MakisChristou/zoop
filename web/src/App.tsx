@@ -515,6 +515,33 @@ function Dashboard({
   const tz = data?.tz ?? "UTC",
     today = dayKey(new Date(), tz),
     date = selected || today;
+  // Follow the profile's day, including after a suspended tab wakes up.
+  // Refresh only the visible dashboard, without disturbing a historical selection.
+  useEffect(() => {
+    if (!data || loading || page !== "Today" || editingDashboard || detail)
+      return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = new Date();
+      const current = dayKey(now, tz);
+      const age = now.getTime() - data.loadedAt.getTime();
+      const yesterday = addDays(current, -1);
+      const waitingForFirstReading =
+        !data.days.some((row) => row.day === current) &&
+        data.days.some((row) => row.day === yesterday);
+      if (
+        dayKey(data.loadedAt, tz) !== current ||
+        (!selected && age >= (waitingForFirstReading ? 60_000 : 300_000))
+      )
+        setRefresh((value) => value + 1);
+    };
+    const timer = setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [data, loading, page, editingDashboard, detail, selected, tz]);
   const [insightRefresh, setInsightRefresh] = useState(0);
   const insightPoll = useRef({ key: "", count: 0 });
   const insights = useRead<Insights>(
@@ -576,7 +603,8 @@ function Dashboard({
         ? addDays(date, 1)
         : movePeriod(date, period, 1);
   const cycle = (n: number) => {
-    setSelected(n < 0 ? previous : next);
+    const target = n < 0 ? previous : next;
+    setSelected(target === today ? "" : target);
     setDetail(null);
   };
   if (page === "Today" && editingDashboard && preference.value)
@@ -711,7 +739,7 @@ function Dashboard({
             </div>
           )}
           {date !== today && (
-            <button className="text-button" onClick={() => setSelected(today)}>
+            <button className="text-button" onClick={() => setSelected("")}>
               Today
             </button>
           )}
@@ -765,7 +793,7 @@ function Dashboard({
                 insightLoading={insights.loading}
                 dataLoading={loading}
                 onDetail={setDetail}
-                onDay={(day) => setSelected(day)}
+                onDay={(day) => setSelected(day === today ? "" : day)}
               />
             )}
             <p className="updated">

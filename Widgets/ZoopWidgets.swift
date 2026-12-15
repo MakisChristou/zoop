@@ -9,7 +9,9 @@ private struct Provider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<ZoopWidgetEntry>) -> Void) {
         let now = Date(), data = WidgetSnapshot.read()
-        let midnight = Calendar.current.dateInterval(of: .day, for: now)!.end
+        // Weight check-ins follow local time. Strap summaries follow the profile day.
+        let midnight = min(Calendar.current.dateInterval(of: .day, for: now)!.end,
+                           data.reportingCalendar.dateInterval(of: .day, for: now)!.end)
         completion(Timeline(entries: [ZoopWidgetEntry(date: now, data: data), ZoopWidgetEntry(date: midnight, data: data)], policy: .after(midnight)))
     }
 }

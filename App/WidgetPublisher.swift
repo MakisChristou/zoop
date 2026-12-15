@@ -23,7 +23,8 @@ final class WidgetPublisher {
         lastRequest = Date()
         request?.cancel()
         request = Task {
-            let now = Date(), calendar = Calendar.current
+            let zone = model.reportingZone
+            let now = Date(), calendar = zone.calendar
             let today = calendar.startOfDay(for: now)
             let from = calendar.date(byAdding: .day, value: 1 - WidgetHistory.recoveryDays, to: today)!
             let cached = WidgetSnapshot.read().scoped(to: scope).activity
@@ -33,17 +34,18 @@ final class WidgetPublisher {
             let weekStart = calendar.date(byAdding: .day, value: -7, to: today)!
             async let sessions = ZoopAPI.sleepSessions(deviceId: device, from: weekStart, to: now)
             async let workouts = ZoopAPI.workouts(deviceId: device, limit: 8, to: now)
-            async let days = ZoopAPI.days(deviceId: device, limit: dayLimit)
-            async let steps = ZoopAPI.steps(deviceId: device, day: today)
+            async let days = ZoopAPI.days(deviceId: device, limit: dayLimit, zone: zone)
+            async let steps = ZoopAPI.steps(deviceId: device, day: today, zone: zone)
             async let goal = ZoopAPI.sleepGoal(deviceId: device)
-            async let history = ZoopAPI.recoveryHistory(deviceId: device, from: from, to: today, timezone: calendar.timeZone.identifier)
+            async let history = ZoopAPI.recoveryHistory(deviceId: device, from: from, to: today, timezone: zone.identifier)
             let (nightRows, dayRows, target, scores) = await (try? nights, try? days, try? goal, try? history)
             let (stepDetails, sleepRows, workoutRows) = await (try? steps, try? sessions, try? workouts)
             guard !Task.isCancelled, model.dataDevice == device, Settings.connectionID == connection,
-                  Settings.healthScope(device: device) == scope, calendar.isDateInToday(today) else { return }
+                  Settings.healthScope(device: device) == scope, model.reportingZone == zone, calendar.isDateInToday(today) else { return }
             guard nightRows != nil || dayRows != nil || scores != nil || stepDetails != nil || sleepRows != nil || workoutRows != nil else { return }
             var value = WidgetSnapshot.read().scoped(to: scope)
             value.beginDay(today)
+            value.reportingTimeZone = zone.identifier
             if let sleepRows {
                 let main = Self.primaryNight(sleepRows, endingBy: now, calendar: calendar)
                 value.night = main.flatMap(Self.night)
@@ -59,7 +61,7 @@ final class WidgetPublisher {
                 value.sleepSeconds = nightRows.first { calendar.isDate($0.metrics.window.offset, inSameDayAs: today) }?.metrics.window.asleepS
             }
             if let target { value.sleepFraction = value.sleepSeconds.map { SleepGoal(minutes: target.minutes).progress(asleepSeconds: $0) } }
-            let dayKey = DayKey.string(today)
+            let dayKey = zone.key(today)
             let summary = dayRows?.first { $0.day == dayKey }
             if dayRows != nil || stepDetails != nil {
                 value.steps = ZoopAPI.StepsDay.displayedCount(on: dayKey, details: stepDetails, summary: summary)
@@ -115,7 +117,7 @@ final class WidgetPublisher {
     func updateStepsGoal(_ model: AppModel) {
         let scope = Settings.healthScope(device: model.dataDevice)
         var snapshot = WidgetSnapshot.read()
-        guard !scope.isEmpty, snapshot.owner == scope, let day = snapshot.day, Calendar.current.isDateInToday(day) else { return }
+        guard !scope.isEmpty, snapshot.owner == scope, let day = snapshot.day, snapshot.reportingCalendar.isDateInToday(day) else { return }
         snapshot.stepsGoal = model.weeklyWeight.stepsTarget(forScope: scope, on: day)
         snapshot.save()
     }

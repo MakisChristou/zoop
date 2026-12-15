@@ -10,8 +10,8 @@ struct DayTimeline: View {
     @State private var scrub: Date?
     @State private var plotBounds: CGRect = .zero
 
-    init(minutes: [ZoopAPI.Minute], day: Date, now: Date? = nil, sessions: [ZoopAPI.Workout] = [], walkingHours: [Int]? = nil) {
-        data = DayTimelineData(minutes: minutes, day: day, now: now, sessions: sessions, walkingHours: walkingHours)
+    init(minutes: [ZoopAPI.Minute], day: Date, now: Date? = nil, sessions: [ZoopAPI.Workout] = [], walkingHours: [Int]? = nil, calendar: Calendar = .current) {
+        data = DayTimelineData(minutes: minutes, day: day, now: now, sessions: sessions, walkingHours: walkingHours, calendar: calendar)
         isToday = now != nil
     }
     private var points: [DayTimelineData.Point] { data.points(for: metric) }

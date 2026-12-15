@@ -6,6 +6,7 @@ import XCTest
         app.launchArguments = ["-demoSerial", device, "-serverURL", ProcessInfo.processInfo.environment["ZOOP_UI_TEST_SERVER"] ?? "http://127.0.0.1:28476",
             "-ingestToken", "ui-test-token", "-sleepGoalMinutes", "480", "-reminders.stepsCompletionEnabled", "YES", "-onboarded", "YES", "-demoScreen", "today",
             "-UIPreferredContentSizeCategoryName", large ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
+        if device == "TRAVEL-TEST" { app.launchEnvironment["TZ"] = "Europe/Athens" }
         app.launch()
         XCTAssertTrue(app.buttons["openMorningInsights"].waitForExistence(timeout: 20))
         return app
@@ -17,6 +18,17 @@ import XCTest
     private func shot(_ app: XCUIApplication, _ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = name
         image.lifetime = .keepAlways; add(image)
+    }
+    func testSavedReportingZoneWhileTravelling() {
+        let app = launch(device: "TRAVEL-TEST")
+        expectValue("2.5", in: app.buttons["openDayActivity"])
+        expectValue("71", in: app.buttons["openRecoverySummary"])
+        app.buttons["Previous day"].tap()
+        expectValue("9.5", in: app.buttons["openDayActivity"])
+        expectValue("84", in: app.buttons["openRecoverySummary"])
+        app.buttons["Back to today"].tap()
+        expectValue("2.5", in: app.buttons["openDayActivity"])
+        expectValue("71", in: app.buttons["openRecoverySummary"])
     }
     func testThreeReadingsAndDestinations() {
         let app = launch()

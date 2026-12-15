@@ -2,6 +2,21 @@ import XCTest
 @testable import Zoop
 
 final class WidgetSnapshotTests: XCTestCase {
+    func testTravelKeepsWidgetsOnTheReportingDay() throws {
+        let home = ReportingZone("Asia/Nicosia")
+        let day = try XCTUnwrap(home.date("2025-01-16"))
+        var value = WidgetSnapshot(day: day, reportingTimeZone: home.identifier, steps: 123)
+        value.activity = .init(refreshed: day, zone: home.timeZone.identifier, loads: [day: 7.5])
+        let loaded = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(value))
+        let calendar = loaded.reportingCalendar
+        let now = day.addingTimeInterval(3600)
+        XCTAssertEqual(calendar.timeZone, home.timeZone)
+        XCTAssertTrue(loaded.activity?.isFresh(on: now, calendar: calendar) == true)
+        XCTAssertEqual(loaded.stepsReading(on: now, calendar: calendar)?.count, 123)
+        XCTAssertNil(loaded.stepsReading(on: day.addingTimeInterval(-1), calendar: calendar))
+        XCTAssertNil(loaded.scoped(to: "other").reportingTimeZone)
+    }
+
     func testSwitchingScopeDropsAllPreviousReadings() {
         let saved = WidgetSnapshot(owner: "a", sleepSeconds: 5400, load: 12, steps: 8000, stepsGoal: 10000,
                                    recovery: [.init(day: Date(), score: 74, band: "high")], latestKg: 72)

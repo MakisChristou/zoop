@@ -6,16 +6,16 @@ struct WidgetRecoveryPanel: View {
 
     var body: some View {
         let length = wide ? WidgetHistory.recoveryDays : 7
-        let series = entry.data.recoverySpan(through: entry.date, count: length)
+        let series = entry.data.recoverySpan(through: entry.date, count: length, calendar: entry.data.reportingCalendar)
         let readings = series.compactMap { $0 }
-        let current = readings.last.flatMap { Calendar.current.isDate($0.day, inSameDayAs: entry.date) ? $0 : nil }
+        let current = readings.last.flatMap { entry.data.reportingCalendar.isDate($0.day, inSameDayAs: entry.date) ? $0 : nil }
         Group {
             if readings.isEmpty {
                 Text("No scores yet").font(.subheadline).foregroundStyle(.secondary)
             } else if readings.count == 1, let only = readings.first {
                 VStack(spacing: 4) {
                     percentage(only)
-                    if current == nil { Text(only.day, format: .dateTime.month(.abbreviated).day()).font(.caption).foregroundStyle(.secondary) }
+                    if current == nil { Text(only.day, format: Date.FormatStyle(timeZone: entry.data.reportingCalendar.timeZone).month(.abbreviated).day()).font(.caption).foregroundStyle(.secondary) }
                 }
             } else if wide && series.count <= 7 {
                 HStack(spacing: 16) {
@@ -59,7 +59,7 @@ struct WidgetRecoveryPanel: View {
             }
         }.accessibilityChildren {
             ForEach(series.compactMap { $0 }, id: \.day) { reading in
-                Text("\(reading.day.formatted(date: .abbreviated, time: .omitted)), recovery \(reading.score ?? 0) percent")
+                Text("\(reading.day.formatted(entry.data.dayStyle)), recovery \(reading.score ?? 0) percent")
             }
         }
     }

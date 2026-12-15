@@ -45,7 +45,8 @@ export function useDataset(device: string, refresh: number) {
         setCompleted(1);
         const tz =
           profile?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const now = dayKey(new Date(), tz),
+        const loadedAt = new Date(),
+          now = dayKey(loadedAt, tz),
           from = addDays(now, -366) + "T00:00:00Z",
           to = addDays(now, 2) + "T00:00:00Z";
         const names = [
@@ -121,7 +122,7 @@ export function useDataset(device: string, refresh: number) {
             cached?.sleepGoal ?? null,
           ),
           errors,
-          loadedAt: new Date(),
+          loadedAt,
         });
       } catch (e) {
         if (!ctrl.signal.aborted)

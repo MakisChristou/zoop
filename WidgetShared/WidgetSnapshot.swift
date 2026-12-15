@@ -34,6 +34,18 @@ struct WidgetSnapshot: Codable, Equatable {
     var workouts: [Workout]?
     var owner = ""
     var day: Date?
+    var reportingTimeZone: String?
+
+    /// Widgets may run on another device with a different system time zone.
+    var reportingCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = (reportingTimeZone ?? activity?.zone).flatMap(TimeZone.init(identifier:)) ?? .current
+        return calendar
+    }
+    var dayStyle: Date.FormatStyle {
+        .init(date: .abbreviated, time: .omitted, calendar: reportingCalendar, timeZone: reportingCalendar.timeZone)
+    }
+
     var sleepSeconds: Int?
     var sleepFraction: Double?
     var load: Double?

@@ -64,7 +64,7 @@ struct ZoopWidgetPanel: View {
     private var data: WidgetSnapshot { entry.data }
     private let sleep = Color(red: 0.51, green: 0.58, blue: 0.86)
     private let blue = Color(red: 0.28, green: 0.62, blue: 0.92)
-    private let calendar = Calendar.current
+    private var calendar: Calendar { kind == .weight ? .current : data.reportingCalendar }
     private var reference: Date { data.day ?? entry.date }
     private var todayScore: WidgetSnapshot.Recovery? {
         data.recovery.first { calendar.isDate($0.day, inSameDayAs: reference) }
@@ -83,7 +83,7 @@ struct ZoopWidgetPanel: View {
     private var compactPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             if kind == .today, let date = data.day, !calendar.isDate(date, inSameDayAs: entry.date) {
-                Text(date, format: .dateTime.day().month(.abbreviated))
+                Text(date, format: Date.FormatStyle(timeZone: calendar.timeZone).day().month(.abbreviated))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             switch kind {
@@ -96,7 +96,7 @@ struct ZoopWidgetPanel: View {
             case .recovery, .everyDay, .stages, .workouts, .metrics:
                 EmptyView()
             case .steps:
-                let reading = data.stepsReading(on: entry.date)
+                let reading = data.stepsReading(on: entry.date, calendar: calendar)
                 ZStack {
                     Circle().strokeBorder(.gray.opacity(0.35), lineWidth: 5)
                     if let fraction = reading?.fraction, fraction > 0 {

@@ -43,7 +43,7 @@ struct StepsView: View {
         initialDay = day
     }
 
-    private var today: Date { Calendar.current.startOfDay(for: Date()) }
+    private var today: Date { model.reportingZone.calendar.startOfDay(for: Date()) }
 
     var body: some View {
         ScrollView {
@@ -71,12 +71,12 @@ struct StepsView: View {
             DayStepsView(day: day, summary: summary(for: day), summariesLoaded: days.isLoaded)
         }
         .onChange(of: model.activity.changeToken) { _, _ in Task { await load() } }
-        .task(id: model.dataDevice) { await load() }
+        .task(id: "\(model.dataDevice)|\(model.reportingZone.identifier)") { await load() }
         .refreshable { await load(); refreshID += 1 }
         .onAppear {
             #if targetEnvironment(simulator)
             if UserDefaults.standard.string(forKey: "demoScreen") == "stepsday" {
-                selectedDay = Calendar.current.date(byAdding: .day, value: -1, to: today)
+                selectedDay = model.reportingZone.calendar.date(byAdding: .day, value: -1, to: today)
             }
             #endif
         }
@@ -91,8 +91,8 @@ struct StepsView: View {
     }
 
     private var points: [DayPoint] {
-        let cal = Calendar.current
-        let byDay = Dictionary(uniqueKeysWithValues: days.rows.compactMap { d in Self.day(d.day).map { ($0, d.stepsWalking) } })
+        let cal = model.reportingZone.calendar
+        let byDay = Dictionary(uniqueKeysWithValues: days.rows.compactMap { d in model.reportingZone.date(d.day).map { ($0, d.stepsWalking) } })
         return (0..<scope.days).reversed().map { back in
             let date = cal.date(byAdding: .day, value: -back, to: today)!
             return DayPoint(date: date, steps: byDay[date] ?? nil)
@@ -157,7 +157,7 @@ struct StepsView: View {
             Chart {
                 ForEach(pts) { p in
                     BarMark(x: .value("Day", p.date, unit: .day), y: .value("Steps", p.steps ?? 0))
-                        .foregroundStyle(Calendar.current.isDateInToday(p.date) ? ZoopStyle.steps : ZoopStyle.steps.opacity(0.65))
+                        .foregroundStyle(model.reportingZone.calendar.isDateInToday(p.date) ? ZoopStyle.steps : ZoopStyle.steps.opacity(0.65))
                         .cornerRadius(3)
                 }
                 if average > 0 {
@@ -187,7 +187,7 @@ struct StepsView: View {
                                 guard let plot = proxy.plotFrame else { return }
                                 let x = value.location.x - geo[plot].origin.x
                                 if let date = proxy.value(atX: x, as: Date.self) {
-                                    open(Calendar.current.startOfDay(for: date))
+                                    open(model.reportingZone.calendar.startOfDay(for: date))
                                 }
                             }
                         )
@@ -203,7 +203,7 @@ struct StepsView: View {
             ForEach(points.reversed()) { point in
                 Button { open(point.date) } label: {
                     HStack {
-                        Text(ActivityView.dayTitle(point.date)).font(ZoopType.subheadline)
+                        Text(ActivityView.dayTitle(point.date, calendar: model.reportingZone.calendar)).font(ZoopType.subheadline)
                         Spacer()
                         Text(point.steps.map { $0.formatted() } ?? "—").font(ZoopType.font(size: 14, weight: .medium, relativeTo: .subheadline)).monospacedDigit()
                         Image(systemName: "chevron.right").font(ZoopType.caption2).foregroundStyle(ZoopStyle.secondary)
@@ -213,7 +213,7 @@ struct StepsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(ActivityView.dayTitle(point.date)), \(point.steps.map { "\($0) steps" } ?? "no data")")
+                .accessibilityLabel("\(ActivityView.dayTitle(point.date, calendar: model.reportingZone.calendar)), \(point.steps.map { "\($0) steps" } ?? "no data")")
                 .accessibilityHint("Opens this day")
             }
         }
@@ -230,10 +230,11 @@ struct StepsView: View {
     // MARK: - Data
 
     private func summary(for day: Date) -> ZoopAPI.Day? {
-        days.rows.first { Self.day($0.day) == day }
+        days.rows.first { model.reportingZone.date($0.day) == day }
     }
 
     private func load() async {
+        let zone = model.reportingZone
         guard !model.dataDevice.isEmpty, Settings.isConfigured else {
             days = .failed("Set up the server connection under Profile → Advanced.")
             return
@@ -245,18 +246,14 @@ struct StepsView: View {
         defer { if loadID == request { refreshing = false } }
         async let w: Void = model.activity.reload(device: serial)
         do {
-            let rows = try await ZoopAPI.days(deviceId: serial, limit: 31)
-            guard !Task.isCancelled, loadID == request, model.dataDevice == serial, Settings.connectionID == connection else { return }
+            let rows = try await ZoopAPI.days(deviceId: serial, limit: 31, zone: zone)
+            guard !Task.isCancelled, loadID == request, model.reportingZone == zone, model.dataDevice == serial, Settings.connectionID == connection else { return }
             days = .loaded(rows)
         } catch is CancellationError { }
         catch {
-            guard !Task.isCancelled, loadID == request, model.dataDevice == serial, Settings.connectionID == connection else { return }
+            guard !Task.isCancelled, loadID == request, model.reportingZone == zone, model.dataDevice == serial, Settings.connectionID == connection else { return }
             days = .failed(error.localizedDescription)
         }
         _ = try? await w
-    }
-
-    static func day(_ text: String) -> Date? {
-        DayKey.date(text)
     }
 }

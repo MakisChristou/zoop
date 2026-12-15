@@ -101,7 +101,7 @@ struct MorningInsightsView: View {
         }.zoopCard()
     }
     private var summaryDate: some View {
-        Text(day.formatted(.dateTime.day().month(.abbreviated)))
+        Text(day.formatted(Date.FormatStyle(timeZone: model.reportingZone.timeZone).day().month(.abbreviated)))
             .font(ZoopType.subheadline).foregroundStyle(ZoopStyle.secondary)
     }
     @ViewBuilder private var summaryStatus: some View {
@@ -125,6 +125,6 @@ struct MorningInsightsView: View {
         await morning.reload(request) { visible && scenePhase == .active && scope == request }
     }
     private var scope: MorningInsightsStore.Scope {
-        .init(device: model.dataDevice, day: day, connection: Settings.connectionID, timezone: TimeZone.current.identifier)
+        .init(device: model.dataDevice, day: day, connection: Settings.connectionID, timezone: model.reportingZone.identifier)
     }
 }

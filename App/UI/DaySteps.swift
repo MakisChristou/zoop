@@ -30,7 +30,7 @@ struct DaySteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(ActivityView.dayTitle(day)).font(ZoopType.subheadline).foregroundStyle(ZoopStyle.secondary)
+                Text(ActivityView.dayTitle(day, calendar: model.reportingZone.calendar)).font(ZoopType.subheadline).foregroundStyle(ZoopStyle.secondary)
                 MetricValue(headlineValue, size: 20)
                 Text("Steps").font(ZoopType.subheadline).foregroundStyle(ZoopStyle.secondary)
             }
@@ -52,7 +52,7 @@ struct DaySteps: View {
             if let data = loaded, !data.bouts.isEmpty { walks(data) }
         }
         .zoopLoading(refreshing, label: "Loading hourly steps")
-        .task(id: "\(model.dataDevice)-\(day.timeIntervalSince1970)-\(refreshID)") { await load() }
+        .task(id: "\(model.dataDevice)-\(model.reportingZone.identifier)-\(day.timeIntervalSince1970)-\(refreshID)") { await load() }
     }
 
     private var headlineValue: String {
@@ -117,6 +117,7 @@ struct DaySteps: View {
     }
 
     private func load() async {
+        let zone = model.reportingZone
         guard !model.dataDevice.isEmpty, Settings.isConfigured else { state = .failed; return }
         if case .failed = state { state = .loading }
         let request = UUID(); loadID = request
@@ -124,12 +125,12 @@ struct DaySteps: View {
         defer { if loadID == request { refreshing = false } }
         let serial = model.dataDevice, connection = Settings.connectionID, date = day
         do {
-            let rows = try await ZoopAPI.steps(deviceId: serial, day: date)
-            guard !Task.isCancelled, loadID == request, model.dataDevice == serial, Settings.connectionID == connection, day == date else { return }
+            let rows = try await ZoopAPI.steps(deviceId: serial, day: date, zone: zone)
+            guard !Task.isCancelled, loadID == request, model.reportingZone == zone, model.dataDevice == serial, Settings.connectionID == connection, day == date else { return }
             state = .loaded(rows)
             model.stepsReminder.receive(rows, scope: model.health.reminderScope)
         } catch {
-            guard !Task.isCancelled, loadID == request, model.dataDevice == serial, Settings.connectionID == connection, day == date else { return }
+            guard !Task.isCancelled, loadID == request, model.reportingZone == zone, model.dataDevice == serial, Settings.connectionID == connection, day == date else { return }
             state = .failed
         }
     }

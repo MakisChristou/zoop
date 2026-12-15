@@ -29,6 +29,8 @@ final class AppModel {
     let strap: StrapManager
     let ecg: ECGRecorder
     let battery = BatteryMonitor()
+    let reportingZones = ReportingZoneStore()
+    var reportingZone: ReportingZone { reportingZones.zone(for: morningScope) }
     let morningHeadsUp = MorningHeadsUp()
     var morningScope: String {
         guard !dataDevice.isEmpty else { return "" }

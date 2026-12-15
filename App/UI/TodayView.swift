@@ -25,6 +25,9 @@ struct TodayView: View {
     @State private var path = NavigationPath()
     @State private var historyFailed = false
     @State private var morning = MorningInsightsStore()
+    private var zone: ReportingZone { model.reportingZone }
+    private var calendar: Calendar { zone.calendar }
+    private var dateStyle: Date.FormatStyle { .init(calendar: calendar, timeZone: zone.timeZone) }
     private var insights: MorningInsights? { morning.value(for: insightScope) }
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -54,7 +57,7 @@ struct TodayView: View {
                     if !currentMinutes.isEmpty {
                         sectionHeading("Daily timeline").padding(.top, 14)
                         DayTimeline(minutes: currentMinutes, day: viewedDay, now: isViewingToday ? Date() : nil,
-                                    sessions: selectedWorkouts, walkingHours: currentSteps?.walkingHours)
+                                    sessions: selectedWorkouts, walkingHours: currentSteps?.walkingHours, calendar: calendar)
                             .id(viewedDay)
                     } else if isViewingToday {
                         TodayLiveMetric(kind: .heartRate, isViewingToday: true, summary: selectedSummary, history: []).zoopCard()
@@ -72,20 +75,23 @@ struct TodayView: View {
             .navigationDestination(for: StepsView.Scope.self) { StepsView(initialScope: $0, day: viewedDay) }
             .onAppear(perform: applyDemoRoute)
             .task(id: initialMorningDay) {
-                if let day = initialMorningDay { selectedDay = Calendar.current.isDateInToday(day) ? nil : Calendar.current.startOfDay(for: day) }
+                if let day = initialMorningDay { selectedDay = calendar.isDateInToday(day) ? nil : calendar.startOfDay(for: day) }
             }
             .refreshable { await loadHistory() }
         }
         .onChange(of: model.sleep.changeToken) { _, _ in Task { await loadHistory() } }
         .onChange(of: model.analysisRevision) { _, _ in Task { await loadHistory() } }
         .onChange(of: model.activity.changeToken) { _, _ in Task { await loadHistory() } }
-        .onReceive(clock) { if !Calendar.current.isDate(now, inSameDayAs: $0) { now = $0 } }
+        .onReceive(clock) { if !calendar.isDate(now, inSameDayAs: $0) { now = $0 } }
         .task(id: "\(sleepGoalScope)-\(scenePhase == .active)") {
             guard scenePhase == .active else { return }
             let expected = sleepGoalScope
             await model.sleepGoal.load(expected) { sleepGoalScope == expected }
         }
-        .task(id: "\(model.dataDevice)-\(viewedDay.timeIntervalSince1970)") { await loadHistory() }
+        .onChange(of: zone) { previous, current in
+            if let selectedDay { self.selectedDay = current.date(previous.key(selectedDay)) }
+        }
+        .task(id: insightScope) { await loadHistory() }
         .task(id: MorningInsightsStore.FollowKey(scope: insightScope, active: visible && scenePhase == .active)) {
             guard visible, scenePhase == .active, Settings.isConfigured else {
                 morning.stop(clear: !Settings.isConfigured); return
@@ -152,7 +158,7 @@ struct TodayView: View {
     }
 
     private var stepCount: Int? {
-        ZoopAPI.StepsDay.displayedCount(on: DayKey.string(viewedDay), details: steps, summary: selectedSummary)
+        ZoopAPI.StepsDay.displayedCount(on: zone.key(viewedDay), details: steps, summary: selectedSummary)
     }
     private var stepTarget: Int? { CutTargets.steps(goal: model.weeklyWeight.goal, day: viewedDay, now: now) }
 
@@ -265,15 +271,16 @@ struct TodayView: View {
     }
 
     private var selectedWorkouts: [ZoopAPI.Workout] {
-        workouts.filter { $0.startTs < (Calendar.current.date(byAdding: .day, value: 1, to: viewedDay) ?? viewedDay) && $0.endTs > viewedDay }.sorted { $0.startTs > $1.startTs }
+        workouts.filter { $0.startTs < (calendar.date(byAdding: .day, value: 1, to: viewedDay) ?? viewedDay) && $0.endTs > viewedDay }.sorted { $0.startTs > $1.startTs }
     }
 
     private var selectedSummary: ZoopAPI.Day? {
-        days.last { StepsView.day($0.day).map { Calendar.current.isDate($0, inSameDayAs: viewedDay) } == true }
+        let key = zone.key(viewedDay)
+        return days.last { $0.day == key }
     }
 
     private var currentSteps: ZoopAPI.StepsDay? {
-        guard let steps, let day = StepsView.day(steps.day), Calendar.current.isDate(day, inSameDayAs: viewedDay) else { return nil }
+        guard let steps, steps.day == zone.key(viewedDay) else { return nil }
         guard steps.walking > 0 || selectedSummary != nil else { return nil }
         return steps
     }
@@ -282,7 +289,7 @@ struct TodayView: View {
         #if targetEnvironment(simulator)
         switch UserDefaults.standard.string(forKey: "demoScreen") {
         case "yesterday":
-            selectedDay = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: now))
+            selectedDay = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))
         case "steps": path.append(StepsView.Scope.day)
         case "steps7d", "stepsday": path.append(StepsView.Scope.week)
         case "steps30d": path.append(StepsView.Scope.month)
@@ -293,20 +300,19 @@ struct TodayView: View {
 
     private func loadHistory() async {
         guard !model.dataDevice.isEmpty, Settings.isConfigured else { return }
-        let day = viewedDay
+        let day = viewedDay, zone = self.zone, calendar = self.calendar
         let serial = model.dataDevice
-        let connection = Settings.connectionID
         let requestID = UUID()
         loadID = requestID
         loading = true
         defer { if loadID == requestID { loading = false } }
         let scope = insightScope
         async let brief: Void = morning.reload(scope) { insightScope == scope && visible && scenePhase == .active }
-        async let d = ZoopAPI.days(deviceId: serial, limit: 30)
+        async let d = ZoopAPI.days(deviceId: serial, limit: 30, zone: zone)
         async let n = ZoopAPI.nights(deviceId: serial, limit: 30)
-        async let m = ZoopAPI.minutes(deviceId: serial, day: day)
-        async let w: Void = model.activity.reload(device: serial, from: day, to: Calendar.current.date(byAdding: .day, value: 1, to: day))
-        async let s = ZoopAPI.steps(deviceId: serial, day: day)
+        async let m = ZoopAPI.minutes(deviceId: serial, day: day, zone: zone)
+        async let w: Void = model.activity.reload(device: serial, from: day, to: calendar.date(byAdding: .day, value: 1, to: day))
+        async let s = ZoopAPI.steps(deviceId: serial, day: day, zone: zone)
         await brief
         let fetchedDays = try? await d
         let fetchedNights = try? await n
@@ -314,7 +320,7 @@ struct TodayView: View {
         let fetchedWorkouts: Void? = try? await w
         let fetchedSteps = try? await s
         // A slow response from a previous tap must never replace the chosen day.
-        guard !Task.isCancelled, loadID == requestID, viewedDay == day, model.dataDevice == serial, Settings.connectionID == connection else { return }
+        guard !Task.isCancelled, loadID == requestID, insightScope == scope else { return }
         if let fetchedDays { days = fetchedDays }
         if let fetchedNights { nights = fetchedNights }
 
@@ -328,36 +334,37 @@ struct TodayView: View {
 
     private var sleepGoalScope: SleepGoalStore.Scope { .init(device: model.dataDevice, connection: Settings.connectionID) }
 
-    private var viewedDay: Date { selectedDay ?? Calendar.current.startOfDay(for: now) }
+    private var viewedDay: Date { selectedDay ?? calendar.startOfDay(for: now) }
     private var insightScope: MorningInsightsStore.Scope {
-        .init(device: model.dataDevice, day: viewedDay, connection: Settings.connectionID, timezone: TimeZone.current.identifier)
+        .init(device: model.dataDevice, day: viewedDay, connection: Settings.connectionID, timezone: zone.identifier)
     }
-    private var isViewingToday: Bool { Calendar.current.isDate(viewedDay, inSameDayAs: now) }
+    private var isViewingToday: Bool { calendar.isDate(viewedDay, inSameDayAs: now) }
     private var currentMinutes: [ZoopAPI.Minute] { loadedDay == viewedDay ? minutes : [] }
 
     private var selectedNight: ZoopAPI.Night? {
-        nights.first { Calendar.current.isDate($0.metrics.window.offset, inSameDayAs: viewedDay) }
+        nights.first { calendar.isDate($0.metrics.window.offset, inSameDayAs: viewedDay) }
     }
 
     private var screenTitle: String {
         if isViewingToday { return "Today" }
-        if Calendar.current.isDateInYesterday(viewedDay) { return "Yesterday" }
-        return viewedDay.formatted(.dateTime.weekday(.wide))
+        if calendar.isDateInYesterday(viewedDay) { return "Yesterday" }
+        return viewedDay.formatted(dateStyle.weekday(.wide))
     }
 
     private var dayLabel: String {
-        viewedDay.formatted(.dateTime.day().month(.wide).year())
+        viewedDay.formatted(dateStyle.day().month(.wide).year())
     }
 
     private var canStepBack: Bool {
-        guard let oldest = days.compactMap({ StepsView.day($0.day) }).min() else { return false }
+        let zone = self.zone
+        guard let oldest = days.compactMap({ zone.date($0.day) }).min() else { return false }
         return viewedDay > oldest
     }
 
     private func stepDay(_ delta: Int) {
         guard delta < 0 ? canStepBack : !isViewingToday,
-              let day = Calendar.current.date(byAdding: .day, value: delta, to: viewedDay) else { return }
-        selectedDay = Calendar.current.isDate(day, inSameDayAs: now) ? nil : day
+              let day = calendar.date(byAdding: .day, value: delta, to: viewedDay) else { return }
+        selectedDay = calendar.isDate(day, inSameDayAs: now) ? nil : day
         historyFailed = false
     }
 

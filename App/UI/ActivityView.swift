@@ -29,7 +29,7 @@ struct ActivityView: View {
         .onChange(of: model.sleep.changeToken) { _, _ in Task { await load() } }
         .onChange(of: model.analysisRevision) { _, _ in Task { await load() } }
         .onChange(of: model.activity.changeToken) { _, _ in Task { await load() } }
-        .task(id: model.dataDevice) { await load() }
+        .task(id: "\(model.dataDevice)|\(model.reportingZone.identifier)") { await load() }
         .task {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(300)) } catch { return }
@@ -80,9 +80,9 @@ struct ActivityView: View {
     }
 
     private var week: [WeekDay] {
-        let cal = Calendar.current
+        let cal = model.reportingZone.calendar
         let today = cal.startOfDay(for: detail ? (selectedDay ?? Date()) : Date())
-        let byDay = Dictionary(uniqueKeysWithValues: days.compactMap { d in Self.day(d.day).map { ($0, d.load) } })
+        let byDay = Dictionary(uniqueKeysWithValues: days.compactMap { d in model.reportingZone.date(d.day).map { ($0, d.load) } })
         return (0..<7).reversed().map { back in
             let date = cal.date(byAdding: .day, value: -back, to: today)!
             return WeekDay(date: date, load: byDay[date] ?? nil)
@@ -99,7 +99,7 @@ struct ActivityView: View {
                 if !detail { Text(sessions == 1 ? "1 session" : "\(sessions) sessions").font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary) }
             }
             if detail {
-                let summary = days.first { Self.day($0.day) == selectedDay } ?? (loaded ? nil : initialSummary)
+                let summary = days.first { model.reportingZone.date($0.day) == selectedDay } ?? (loaded ? nil : initialSummary)
                 Text(summary?.load.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
                     .font(ZoopType.title).monospacedDigit().accessibilityIdentifier("dailyLoadValue")
             } else {
@@ -108,7 +108,7 @@ struct ActivityView: View {
             if typeSize.isAccessibilitySize {
                 ForEach(week) { day in
                     HStack {
-                        Text(Self.dayTitle(day.date))
+                        Text(Self.dayTitle(day.date, calendar: model.reportingZone.calendar))
                         Spacer()
                         Text(day.load.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—").monospacedDigit()
                     }.font(ZoopType.subheadline).padding(.vertical, 4)
@@ -118,7 +118,7 @@ struct ActivityView: View {
                 if let load = day.load {
                     BarMark(x: .value("Day", day.date, unit: .day), y: .value("Load", load), width: .ratio(0.65))
                         .foregroundStyle(ZoopStyle.load).cornerRadius(3)
-                        .accessibilityLabel(Self.dayTitle(day.date))
+                        .accessibilityLabel(Self.dayTitle(day.date, calendar: model.reportingZone.calendar))
                         .accessibilityValue("Load \(load.formatted(.number.precision(.fractionLength(1))))")
                 }
             }
@@ -144,14 +144,14 @@ struct ActivityView: View {
     }
 
     private var visibleWorkouts: [ZoopAPI.Workout] {
-        guard let selectedDay, let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedDay) else { return workouts }
+        guard let selectedDay, let end = model.reportingZone.calendar.date(byAdding: .day, value: 1, to: selectedDay) else { return workouts }
         return workouts.filter { $0.startTs < end && $0.endTs > selectedDay }
     }
 
     private var actions: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(selectedDay.map(Self.dayTitle) ?? "Recent activities").font(ZoopStyle.sectionTitle)
+                Text(selectedDay.map { Self.dayTitle($0, calendar: model.reportingZone.calendar) } ?? "Recent activities").font(ZoopStyle.sectionTitle)
                 if selectedDay != nil && !detail { Button("Show all") { selectedDay = nil }.font(ZoopType.caption).frame(minHeight: 44) }
             }
             Spacer()
@@ -162,7 +162,7 @@ struct ActivityView: View {
     }
 
     private var groups: [Group] {
-        let cal = Calendar.current
+        let cal = model.reportingZone.calendar
         return Dictionary(grouping: visibleWorkouts) { cal.startOfDay(for: $0.startTs) }
             .map { Group(day: $0.key, workouts: $0.value.sorted { $0.startTs > $1.startTs }) }
             .sorted { $0.day > $1.day }
@@ -174,7 +174,7 @@ struct ActivityView: View {
                 Circle().fill(ZoopStyle.secondary.opacity(0.4)).frame(width: 7, height: 7)
                     .frame(width: 36).background(ZoopStyle.surface)
                     .accessibilityHidden(true)
-                Text(Self.dayTitle(day)).font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
+                Text(Self.dayTitle(day, calendar: model.reportingZone.calendar)).font(ZoopType.caption).foregroundStyle(ZoopStyle.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
             }.frame(minHeight: 28)
                 .background { WorkoutTimelineRail(startsHere: first) }
@@ -191,17 +191,18 @@ struct ActivityView: View {
     // MARK: - Data
 
     private func load() async {
+        let zone = model.reportingZone
         guard !model.dataDevice.isEmpty, Settings.isConfigured else { return }
         let serial = model.dataDevice, connection = Settings.connectionID, day = selectedDay
         let request = UUID(); loadID = request
         loading = true
         defer { if loadID == request { loading = false } }
-        async let w: Void = model.activity.reload(device: serial, from: day, to: day.flatMap { Calendar.current.date(byAdding: .day, value: 1, to: $0) })
-        async let d = ZoopAPI.days(deviceId: serial, limit: detail ? 37 : 7)
+        async let w: Void = model.activity.reload(device: serial, from: day, to: day.flatMap { zone.calendar.date(byAdding: .day, value: 1, to: $0) })
+        async let d = ZoopAPI.days(deviceId: serial, limit: detail ? 37 : 7, zone: zone)
         var failure: String?
         do { try await w } catch { failure = error.localizedDescription }
         let rows = try? await d
-        guard !Task.isCancelled, loadID == request, model.dataDevice == serial, Settings.connectionID == connection, day == selectedDay else { return }
+        guard !Task.isCancelled, loadID == request, model.reportingZone == zone, model.dataDevice == serial, Settings.connectionID == connection, day == selectedDay else { return }
         error = failure
         if let rows { days = rows }
         loaded = true
@@ -215,14 +216,9 @@ struct ActivityView: View {
         model.battery.openWorkout = nil
     }
 
-    private static func day(_ text: String) -> Date? {
-        DayKey.date(text)
-    }
-
-    static func dayTitle(_ day: Date) -> String {
-        let cal = Calendar.current
+    static func dayTitle(_ day: Date, calendar cal: Calendar = .current) -> String {
         if cal.isDateInToday(day) { return "Today" }
         if cal.isDateInYesterday(day) { return "Yesterday" }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        return day.formatted(Date.FormatStyle(calendar: cal, timeZone: cal.timeZone).weekday(.wide).day().month(.abbreviated))
     }
 }
