@@ -44,9 +44,10 @@ Browser tests cover the preview selector, documentation links, local search,
 mobile navigation, keyboard focus, responsive layouts and accessibility in both
 themes. Screenshots are written to ignored `test-results/`.
 
-`tinypool`, `serialize-javascript` and SockJS’s `uuid` have patched dependency
-overrides for upstream security advisories. Reassess them when upgrading Docusaurus;
-the production build and browser tests must pass before removing them.
+The site pins patched versions of `parse5`, `tinypool`, `serialize-javascript`
+and SockJS’s `uuid`. Reassess the overrides when upgrading Docusaurus and
+local search. Run the dependency audit, production build and browser tests
+before removing them.
 
 ## Publishing
 
