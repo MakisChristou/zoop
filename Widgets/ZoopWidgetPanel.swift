@@ -51,7 +51,7 @@ enum ZoopWidgetKind: String {
         case .metrics: "Resting heart rate, HRV, efficiency and breathing during sleep."
         case .today: "Sleep, recovery and load."
         case .recovery: "Your daily recovery over a week or a month."
-        case .everyDay: "Your daily load over the past 20 weeks."
+        case .everyDay: "Your daily load over the past \(WidgetHistory.weeks) weeks."
         case .weight: "Your weight trend and weekly check-ins."
         case .steps: "Today’s steps and progress toward your goal."
         }

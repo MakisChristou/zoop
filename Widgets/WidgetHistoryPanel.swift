@@ -22,7 +22,7 @@ struct WidgetHistoryPanel: View {
                     drawHeatmap(context, size, dates, loads)
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Every day, 20 weeks")
+                .accessibilityLabel("Every day, \(WidgetHistory.weeks) weeks")
                 .accessibilityChildren {
                     ForEach(dates, id: \.self) { date in
                         if let load = loads[date] {
@@ -42,16 +42,38 @@ struct WidgetHistoryPanel: View {
         Color(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
     }
 
+    struct Grid {
+        let bounds: CGRect
+        let side: CGFloat
+        private let columnPitch: CGFloat
+        private let rowPitch: CGFloat
+
+        init(size: CGSize) {
+            let columns = CGFloat(WidgetHistory.weeks), rows: CGFloat = 7
+            // Keep the tiles square. Shorter widgets can tighten the row gaps slightly.
+            let gapRatio: CGFloat = 0.25, minimumRowGapRatio: CGFloat = 0.20
+            side = min(size.width / (columns + (columns - 1) * gapRatio),
+                       size.height / (rows + (rows - 1) * minimumRowGapRatio))
+            columnPitch = side * (1 + gapRatio)
+            rowPitch = min(columnPitch, (size.height - side) / (rows - 1))
+            let width = (columns - 1) * columnPitch + side
+            let height = (rows - 1) * rowPitch + side
+            bounds = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
+                            width: width, height: height)
+        }
+
+        func tile(at index: Int) -> CGRect {
+            CGRect(x: bounds.minX + CGFloat(index / 7) * columnPitch,
+                   y: bounds.minY + CGFloat(index % 7) * rowPitch, width: side, height: side)
+        }
+    }
+
     private func drawHeatmap(_ context: GraphicsContext, _ size: CGSize, _ dates: [Date], _ loads: [Date: Double]) {
-        let columns = CGFloat(WidgetHistory.weeks)
-        let gap: CGFloat = 2
-        let pitch = min((size.width + gap) / columns, (size.height + gap) / 7)
-        let side = max(0, pitch - gap)
-        let left = (size.width - (columns * pitch - gap)) / 2
-        let top = (size.height - (7 * pitch - gap)) / 2
+        let grid = Grid(size: size)
+        var context = context
+        context.clip(to: Path(roundedRect: grid.bounds, cornerRadius: grid.side * 0.8))
         for (i, date) in dates.enumerated() where date <= entry.date {
-            let x = left + CGFloat(i / 7) * pitch, y = top + CGFloat(i % 7) * pitch
-            let tile = Path(roundedRect: CGRect(x: x, y: y, width: side, height: side), cornerRadius: 2.5)
+            let tile = Path(roundedRect: grid.tile(at: i), cornerRadius: grid.side * 0.12)
             if let load = loads[date] {
                 context.fill(tile, with: .color(color(loadColors[WidgetHistory.loadLevel(load)])))
             } else {

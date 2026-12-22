@@ -34,10 +34,10 @@ Coming in **Zoop 1.1** for your iPhone Home Screen and Mac desktop. The previews
   <img src="site/static/img/widgets/weight.png" width="270" alt="63.8 kg with a trend line and seven check-in dots" />
 </p>
 
-**Every day** shows 20 weeks of training load, one square per day. Choose the medium **Recovery** widget for 30 days of recovery bars.
+**Every day** shows 16 weeks of training load, one square per day. Choose the medium **Recovery** widget for 30 days of recovery bars.
 
 <p>
-  <img src="site/static/img/widgets/every-day.png" width="338" alt="Twenty weeks of daily load squares in shades of blue" />
+  <img src="site/static/img/widgets/every-day.png" width="338" alt="Sixteen weeks of daily load squares in shades of blue" />
   <img src="site/static/img/widgets/daily-recovery.png" width="338" alt="Thirty days of green, yellow and red recovery bars" />
 </p>
 

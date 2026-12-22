@@ -53,12 +53,25 @@ async function publicPage(page: Page, from = "2026-01-01") {
   ).toBeVisible();
   return paths;
 }
+async function checkDayTiles(page: Page) {
+  const [first, nextDay, nextWeek] = await page
+    .locator(".training-heatmap")
+    .evaluate((grid) =>
+      [0, 1, 7].map((i) => grid.children[i].getBoundingClientRect().toJSON()),
+    );
+  expect(first.width).toBeCloseTo(first.height, 1);
+  const gap = nextDay.y - first.bottom;
+  expect(nextWeek.x - first.right).toBeCloseTo(gap, 1);
+  expect(gap / first.width).toBeCloseTo(0.25, 1);
+}
+
 for (const width of [320, 768, 1440, 2560])
   test(`real dashboard widgets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const paths = await publicPage(page);
     await expect(page.locator(".training-heatmap")).toHaveCount(1);
+    await checkDayTiles(page);
     await expect(page.locator(".sport")).toHaveCount(2);
     await expect(page.locator(".timeline-entry")).toHaveCount(8);
     await expect(page.locator("button.workout")).toHaveCount(0);
@@ -91,6 +104,7 @@ test.describe("touch heatmap", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await publicPage(page, "2026-10-22");
+    await checkDayTiles(page);
     const cells = page.locator(".training-heatmap button:not(:disabled)");
     await expect(cells).toHaveCount(30);
     await expect(

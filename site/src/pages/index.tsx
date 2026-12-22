@@ -71,7 +71,7 @@ const widgets = [
     name: "Every day",
     file: "every-day",
     width: 338,
-    alt: "20 weeks of training load in blue squares, one per day",
+    alt: "16 weeks of training load in blue squares, one per day",
   },
   {
     name: "Daily recovery",

@@ -1,7 +1,7 @@
 import Foundation
 
 enum WidgetHistory {
-    static let weeks = 20
+    static let weeks = 16
     static let recoveryDays = 30
 
     static func calendarDays(ending end: Date, count: Int, calendar: Calendar) -> [Date] {

@@ -191,11 +191,7 @@ export function TrainingHeatmap({
   return (
     <div
       className={`heatmap-wrap${from ? " heatmap-scoped" : ""}`}
-      style={
-        from
-          ? ({ "--heatmap-weeks": cells.length / 7 } as CSSProperties)
-          : undefined
-      }
+      style={{ "--heatmap-weeks": cells.length / 7 } as CSSProperties}
     >
       <div className="heatmap-layout">
         <div className="heatmap-weekdays" aria-hidden="true">
@@ -204,11 +200,7 @@ export function TrainingHeatmap({
           ))}
         </div>
         <div className="heatmap-scroll" ref={scroll}>
-          <div
-            className="heatmap-months"
-            aria-hidden="true"
-            style={{ gridTemplateColumns: `repeat(${cells.length / 7},1fr)` }}
-          >
+          <div className="heatmap-months" aria-hidden="true">
             {Array.from({ length: cells.length / 7 }, (_, week) => {
               const dates = cells
                 .slice(week * 7, week * 7 + 7)
@@ -231,7 +223,6 @@ export function TrainingHeatmap({
                 ? "Daily activity, shared period"
                 : "Daily activity, past year"
             }
-            style={{ gridTemplateColumns: `repeat(${cells.length / 7}, 1fr)` }}
           >
             {cells.map((day, i) => {
               const d = byDay.get(day),

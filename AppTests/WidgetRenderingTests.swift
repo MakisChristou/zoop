@@ -3,6 +3,22 @@ import WidgetKit
 import XCTest
 
 @MainActor final class WidgetRenderingTests: XCTestCase {
+    func testEveryDayGridFillsMediumWidgetsWithSquareTiles() {
+        for size in [CGSize(width: 306, height: 126), CGSize(width: 346, height: 143)] {
+            let grid = WidgetHistoryPanel.Grid(size: size)
+            let first = grid.tile(at: 0), last = grid.tile(at: 16 * 7 - 1)
+            XCTAssertEqual(first.width, first.height)
+            XCTAssertEqual(first.minX, size.width - last.maxX, accuracy: 0.01)
+            XCTAssertEqual(first.minY, size.height - last.maxY, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(first.minX, -0.01)
+            XCTAssertGreaterThanOrEqual(first.minY, -0.01)
+            XCTAssertLessThan(first.minX, 2)
+            XCTAssertLessThan(first.minY, 2)
+            XCTAssertEqual(grid.tile(at: 7).minX - first.maxX, first.width / 4, accuracy: 0.01)
+            XCTAssertEqual(grid.tile(at: 1).minY - first.maxY, first.height / 5, accuracy: 0.01)
+        }
+    }
+
     func testWidgetsRenderAtHomeScreenSizes() throws {
         let variants: [(ZoopWidgetKind, WidgetFamily)] = [
             (.today, .systemMedium), (.recovery, .systemSmall), (.weight, .systemMedium),
